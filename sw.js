@@ -1,4 +1,4 @@
-const CACHE = 'slizzen-v1';
+const CACHE = 'slizzen-v1.1';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg', './icon.png',
   './js/config.js', './js/core.js', './js/audio.js', './js/hud.js', './js/panels.js',
@@ -7,7 +7,7 @@ const ASSETS = [
 
 self.addEventListener('install', e => {
   // Если какого-то файла нет (например, icon.svg), установка не должна падать целиком
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(ASSETS.map(u => c.add(u).catch(() => {})))).catch(() => {}).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   // Удаляем все кэши с другими именами (старые версии tsnake-*), затем берём управление вкладками
