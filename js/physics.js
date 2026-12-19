@@ -23,7 +23,7 @@ function stepMs(){
   if (evtActive('bloom')) s *= 1.12;
   return s;
 }
-function addCoins(n){ const v = Math.round(n * 100) / 100; save.coins = Math.round((save.coins + v) * 100) / 100; persist(); updateHud(false); }
+function addCoins(n){ const v = Math.round(n * 100) / 100; save.coins = Math.round((save.coins + v) * 100) / 100; save.stats.totalCoins = (save.stats.totalCoins || 0) + v; persist(); updateHud(false); }
 function earn(n){ const v = Math.round(n); if (v){ save.coins = Math.round((save.coins + v) * 100) / 100; runCoins += v; mapStatsFor(save.map).coins += v; save.stats.totalCoins = (save.stats.totalCoins || 0) + v; } persist(); }
 
 // ---------- количество и коллизии ----------
@@ -377,6 +377,9 @@ function triggerDeath(){
   state = 'dying';
   showDeathFlash();
   queue = [];
+  effects = {}; effDur = {}; portalEmerge = null;
+  for (const k in pills){ pills[k].el.remove(); } pills = {};
+  if (fxEl) fxEl.querySelectorAll('.pill').forEach(el => el.remove());
   save.stats.combo = 0;
   feverUntil = 0; feverWasOn = false; comboUntil = 0; evt = null;
   if (!Array.isArray(save.stats.lastScores)) save.stats.lastScores = [];
@@ -578,7 +581,8 @@ function tick(){
   }
   if (!shield && lavaHit){ lavaStrike(head.x, head.y); return; }
 
-  const eatenFoods = foods.filter(f => inHeadReach(Math.round(f.x), Math.round(f.y), head.x, head.y) || (Math.abs(f.x - head.x) < 0.75 && Math.abs(f.y - head.y) < 0.75));
+  const prevHead = snake[0];
+  const eatenFoods = foods.filter(f => inHeadReach(Math.round(f.x), Math.round(f.y), head.x, head.y) || (Math.abs(f.x - head.x) < 0.75 && Math.abs(f.y - head.y) < 0.75) || (f.snapped && Math.abs(f.x - prevHead.x) < 0.6 && Math.abs(f.y - prevHead.y) < 0.6));
   const eat = eatenFoods.length > 0;
   // хвост уходит с клетки только если не растём: при growPending или выползании из портала хвост остаётся
   const tailStays = !eat && (growPending > 0 || (portalEmerge && portalEmerge.remaining > 0));
@@ -680,6 +684,7 @@ function updateFrame(dt){
       save.coins += bonusCoins;
       runCoins += bonusCoins;
       mapStatsFor(save.map).coins += bonusCoins;
+      save.stats.totalCoins = (save.stats.totalCoins || 0) + bonusCoins;
       persist();
       const hx = cellX(snake[0].x), hy = cellY(snake[0].y);
       floatText(hx, hy - cell, '+' + bonusCoins + ' ' + ICONS.coin, '#d4a017');
@@ -769,6 +774,7 @@ function updateFrame(dt){
           f.x = Math.max(0, Math.min(COLS - 1, nx));
           f.y = Math.max(0, Math.min(ROWS - 1, ny));
           if (Math.abs(hd.x - f.x) < 0.6 && Math.abs(hd.y - f.y) < 0.6 && !f.snapped){ f.x = hd.x; f.y = hd.y; f.snapped = true; }
+          else if (f.snapped && (Math.abs(hd.x - f.x) > 0.8 || Math.abs(hd.y - f.y) > 0.8)) f.snapped = false;
         }
       }
     }

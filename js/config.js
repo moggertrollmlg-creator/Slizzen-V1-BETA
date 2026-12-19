@@ -141,7 +141,7 @@ const SIZES = [
 const CATS = { trail: TRAILS, skin: SKINS, size: SIZES };
 const UPGS = [
   { id: 'dur',   name: 'Долгие бонусы',  desc: '+25% к времени действия бонусов за уровень', prices: [120, 240,400], pv: ICONS.time },
-  { id: 'life',  name: 'Живучие очки',   desc: 'Очки живут на 1 сек дольше за уровень',      prices: [100, 200,320], pv: ICONS.life },
+  { id: 'life',  name: 'Живучие очки',   desc: 'Еда живёт на 1 сек дольше за уровень',      prices: [100, 200,320], pv: ICONS.life },
   { id: 'coin',  name: 'Больше монет',   desc: 'Монеты за очки ×1.5, затем ×2',              prices: [240, 500],     pv: ICONS.coin },
   { id: 'start', name: 'Щит на старте',  desc: 'Неуязвимость в начале забега: 3, затем 6 сек', prices: [300, 600],   pv: ICONS.shield },
   { id: 'bonus', name: 'Частые бонусы',  desc: 'Бонус каждые 8, затем каждые 6 очков',       prices: [300, 600],     pv: ICONS.bonus },

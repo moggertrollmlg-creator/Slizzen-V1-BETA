@@ -37,9 +37,10 @@ document.addEventListener('pointerup',e=>{
     const dir=dx<0?1:-1;
     if(panelPage==='shop'){
       const i=TABS.findIndex(t=>t[0]===tab); const ni=Math.max(0,Math.min(TABS.length-1,i+dir));
-      if(ni!==i){ tab=TABS[ni][0]; renderShop(); }
+      if(ni!==i){ tab=TABS[ni][0]; save.ui = save.ui || {}; save.ui.tab = tab; persist(); renderShop(); }
     } else if(panelPage==='goals'){
-      goalTab = goalTab==='quests' ? 'ach' : 'quests'; renderGoals();
+      const next = dx < 0 ? 'ach' : 'quests';
+      if (goalTab !== next){ goalTab = next; renderGoals(); }
     } else {
       const i=PAGES.indexOf(panelPage); const ni=Math.max(0,Math.min(PAGES.length-1,i+dir));
       if(ni!==i){
@@ -156,7 +157,7 @@ function questProgress(q){
   if(q.kind==='gold') return Math.min(q.goal, save.stats.gold || 0);
   if(q.kind==='pollen') return Math.min(q.goal, save.stats.pollen || 0);
   if(q.kind==='portal') return Math.min(q.goal, save.stats.portals || 0);
-  if(q.kind==='time') return Math.min(q.goal, Math.floor((runTime||0)/1000));
+  if(q.kind==='time') return Math.min(q.goal, Math.max(Math.floor((runTime||0)/1000), save.stats.bestTime||0));
   if(q.kind==='shrink') return Math.min(q.goal, save.stats.shrink||0);
   if(q.kind==='debuff') return Math.min(q.goal, save.stats.debuffs||0);
   if(q.kind==='combo') return Math.min(q.goal, save.stats.bestCombo||0);
@@ -424,7 +425,7 @@ function renderProfile(){
     clickSound();
     syncBest();
     const payload = {
-      app: 'toilet-snake', version: 2,
+      app: 'slizzen', version: 2,
       save: normalizeSave(save),
       best: Math.max(best || 0, save.stats.bestRunScore || 0, ...Object.values(save.bestByMap || {}).map(v => clampNum(v, 0, 1e12, 0))),
       soundOn: !!soundOn, lowFX: !!lowFX,
