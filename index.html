@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Slizzen</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#08090d">
+<link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body oncontextmenu="return false">
+<div id="hud">
+  <div id="score">0</div>
+  <div id="lvl">СКОРОСТЬ 1</div>
+  <div id="chips">
+    <div class="chip"><b class="ci" data-ico="record"></b><span>рекорд</span><i id="rec">0</i></div>
+    <div class="chip gold"><b class="ci" data-ico="coin"></b><span>монеты</span><i id="coinsChip">0</i></div>
+    <div class="chip"><b class="ci" data-ico="length"></b><span>длина</span><i id="len">3</i></div>
+    <div class="chip"><b class="ci" data-ico="bonus"></b><span>бонусы</span><i id="bon">0</i></div>
+    <div class="chip" id="chipCombo" style="display:none"><em id="comboFill"></em><b class="ci" data-ico="combo"></b><span>серия</span><i id="combo">×1</i></div>
+  </div>
+  <div id="fx"></div>
+  <button id="pauseBtn" title="Пауза" aria-label="Пауза" data-ico="pause">⏸</button>
+</div>
+<div id="board"></div>
+<canvas id="c"></canvas>
+<div id="overlay"></div>
+<div id="deathFlash"></div>
+<div id="toasts"></div>
+
+<div id="shop">
+  <div class="top"><h2>Магазин</h2><div class="coins"><b class="ci" data-ico="coin"></b><span id="shopCoins">0</span></div><button class="x" id="shopClose" aria-label="Закрыть">✕</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</div>
+
+<nav id="bottomNav">
+  <div id="navInd"></div>
+  <button class="navbtn" data-page="maps"><span class="ico" data-ico="maps"></span><span class="lbl">Карты</span></button>
+  <button class="navbtn" data-page="shop"><span class="ico" data-ico="shop"></span><span class="lbl">Магазин</span></button>
+  <button class="navbtn active" data-page="game"><span class="ico" data-ico="play"></span><span class="lbl">Игра</span></button>
+  <button class="navbtn" data-page="goals"><span class="ico" data-ico="goals"></span><span class="lbl">Цели</span><span class="dot"></span></button>
+  <button class="navbtn" data-page="profile"><span class="ico" data-ico="profile"></span><span class="lbl">Профиль</span></button>
+</nav>
+
+
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/animations.js"></script>
+<script src="js/input.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
