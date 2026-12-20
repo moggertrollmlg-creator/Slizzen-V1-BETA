@@ -20,7 +20,7 @@ const clampNum = (v, lo, hi, d = 0) => {
 const clampInt = (v, lo, hi, d = 0) => Math.floor(clampNum(v, lo, hi, d));
 const freshSave = () => ({ coins: 0, owned: { trail: ['none'], skin: ['mono'], size: ['s1'] },
   eq: { trail: 'none', skin: 'mono', size: 's1' }, upg: { dur: 0, life: 0, coin: 0, start: 0, bonus: 0, magnet: 0, gold: 0, pollen: 0, portal: 0, lava: 0, shrink: 0, speed: 0 },
-  stats: { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0, lastScores: [], pollen: 0, portals: 0, gold: 0, time: 0, shrink: 0, combo: 0, cleanRuns: 0, bestTime: 0, bestCombo: 0, luck: 0, reaction: 0, totalCoins: 0 }, nickname: 'Игрок', map: 'sewer', ownedMaps: ['sewer'], quests: {}, ui: { shopOpen: false, tab: 'trail', panelPage: 'game', theme: 'white' }, bestByMap: {}, mapStats: {}, daily: { lastVisit: 0, streak: 0 }, achievements: {}, tasksDay: '' });
+  stats: { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0, lastScores: [], pollen: 0, portals: 0, gold: 0, time: 0, shrink: 0, combo: 0, cleanRuns: 0, bestTime: 0, bestCombo: 0, luck: 0, reaction: 0, totalCoins: 0 }, nickname: 'Игрок', map: 'sewer', ownedMaps: ['sewer'], quests: {}, ui: { shopOpen: false, tab: 'trail', panelPage: 'game', theme: 'white', uiStyle: 'glass' }, bestByMap: {}, mapStats: {}, daily: { lastVisit: 0, streak: 0 }, achievements: {}, tasksDay: '' });
 function normalizeSave(raw){
   raw = isObj(raw) ? raw : {};
   const f = freshSave();
@@ -79,7 +79,7 @@ function normalizeSave(raw){
   f.daily = { lastVisit: clampInt(dailyRaw.lastVisit, 0, 9e15, 0), streak: clampInt(dailyRaw.streak, 0, 100000, 0) };
   f.tasksDay = typeof raw.tasksDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.tasksDay) ? raw.tasksDay : '';
   const uiRaw = isObj(raw.ui) ? raw.ui : {};
-  f.ui = { shopOpen: false, tab: SHOP_TAB_IDS.includes(uiRaw.tab) ? uiRaw.tab : 'trail', panelPage: 'game', theme: THEME_IDS.includes(uiRaw.theme) ? uiRaw.theme : 'white' };
+  f.ui = { shopOpen: false, tab: SHOP_TAB_IDS.includes(uiRaw.tab) ? uiRaw.tab : 'trail', panelPage: 'game', theme: THEME_IDS.includes(uiRaw.theme) ? uiRaw.theme : 'white', uiStyle: uiRaw.uiStyle === 'material' ? 'material' : 'glass' };
   return f;
 }
 function loadSave(){
@@ -437,6 +437,11 @@ function hexA(hex, a){
 }
 
 function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function applyUiStyle(){
+  const style = (save.ui && save.ui.uiStyle) === 'material' ? 'material' : 'glass';
+  document.body.dataset.uiStyle = style;
+  return style;
+}
 function hasUnsafeKeys(v, depth){
   if (!v || typeof v !== 'object' || (depth || 0) > 8) return false;
   for (const k of Object.keys(v)){

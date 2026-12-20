@@ -5,6 +5,10 @@ const shopEl = $('shop'), listEl = $('list'), tabsEl = $('tabs'), shopCoins = $(
 const TABS = [['trail', 'Следы'], ['skin', 'Скины'], ['size', 'Размер'], ['upg', 'Улучшения']];
 let shopOpen = false, tab = 'trail', goalTab = 'quests';
 const goalsState = { taskFilter: 'active', questFilter: 'active', achRarity: 'all', taskShown: 10, questShown: 24, achShown: 40, taskDoneShown: 10, questDoneShown: 10 };
+let staggerOnce = true;
+function consumeStagger(){ const v = staggerOnce; staggerOnce = false; return v; }
+function staggerCls(i, on, max){ return on && i < (max || 12) ? ' stagger' : ''; }
+function staggerStyle(i, on, max){ return on && i < (max || 12) ? ` style="--i:${i}"` : ''; }
 const PAGES = ['maps', 'shop', 'game', 'goals', 'profile'];
 
 function ensureBackGuard(){
@@ -68,6 +72,7 @@ function pauseForPanel(page){
     shopOpen = true; shopEl.classList.add('open');
   }
   panelPage = page;
+  staggerOnce = true;
   save.ui = save.ui || {}; save.ui.shopOpen = shopOpen; save.ui.panelPage = page; persist();
   if (page === 'shop') renderShop(); else if (page === 'profile') renderProfile(); else if (page === 'goals') renderGoals(); else renderMaps();
   setNav(page);
@@ -116,10 +121,44 @@ document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', ()
   else { if (shopOpen) closeShop(); else setNav('game'); }
 }));
 
+// Кэш превью магазина: 48 скинов + 40 следов = 88 SVG-DataURL генерируются один раз
+const previewCache = new Map();
+const TRAIL_PREVIEW_COLORS = ['#ffffff','#4cc9f0','#a3e635','#ffd23f','#fb7185','#c084fc','#fb923c','#38bdf8'];
+function svgPreviewUrl(svg){ return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+function trailPreviewSvg(it){
+  let h = 0; for (let i = 0; i < it.id.length; i++) h = (h * 31 + it.id.charCodeAt(i)) >>> 0;
+  const c1 = TRAIL_PREVIEW_COLORS[h % TRAIL_PREVIEW_COLORS.length];
+  const c2 = TRAIL_PREVIEW_COLORS[(h >> 3) % TRAIL_PREVIEW_COLORS.length];
+  const c3 = TRAIL_PREVIEW_COLORS[(h >> 6) % TRAIL_PREVIEW_COLORS.length];
+  const dots = [[10,24,2.1,c1],[17,17,1.5,c2],[23,26,2.4,c3],[37,10,1.6,c2],[48,15,2.1,c1],[43,25,1.5,c3]]
+    .map(([x, y, r, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity=".9"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="72" viewBox="0 0 60 36">${dots}<text x="30" y="24" text-anchor="middle" font-size="20" font-family="system-ui,'Segoe UI Emoji','Noto Color Emoji',sans-serif">${escapeHTML(it.pv || '·')}</text></svg>`;
+}
+function skinPreviewSvg(it){
+  const h = it.head.join(','), t = it.tail.join(',');
+  const ghost = typeof it.ghost === 'number' ? it.ghost : 1;
+  const stripeCol = (it.stripeColor || [20,12,0]).join(',');
+  const stripes = it.stripes ? `<rect x="15" y="13" width="7" height="10" fill="rgb(${stripeCol})" opacity=".9"/><rect x="29" y="13" width="7" height="10" fill="rgb(${stripeCol})" opacity=".9"/>` : '';
+  const brow = it.brow ? `<path d="M38 12.6 L43 11.4 M38 23.4 L43 24.6" stroke="#0c0c0c" stroke-width="1.5" stroke-linecap="round"/>` : '';
+  const er = 2.5 * Math.min(1.4, it.eye || 1);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="72" viewBox="0 0 60 36"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgb(${h})"/><stop offset="1" stop-color="rgb(${t})"/></linearGradient></defs><g opacity="${ghost}"><rect x="5" y="14" width="42" height="8" rx="4" fill="url(#sg)"/>${stripes}<circle cx="43" cy="18" r="9.5" fill="rgb(${h})"/><circle cx="37.6" cy="15.4" r="${er}" fill="#fff"/><circle cx="38.3" cy="15.6" r="${er * .42}" fill="#0c0c0c"/><circle cx="37.6" cy="20.6" r="${er}" fill="#fff"/><circle cx="38.3" cy="20.8" r="${er * .42}" fill="#0c0c0c"/>${brow}</g></svg>`;
+}
+function previewSrc(cat, it){
+  const key = cat + ':' + it.id;
+  if (previewCache.has(key)) return previewCache.get(key);
+  let src = '';
+  if (cat === 'skin') src = svgPreviewUrl(skinPreviewSvg(it));
+  else if (cat === 'trail') src = svgPreviewUrl(trailPreviewSvg(it));
+  previewCache.set(key, src);
+  return src;
+}
 function previewHTML(cat, it){
-  if (cat === 'skin') return `<div class="sw" style="background:linear-gradient(90deg,rgb(${it.head}),rgb(${it.tail}))"></div>`;
+  if (cat === 'skin' || cat === 'trail'){
+    const src = previewSrc(cat, it);
+    return `<img class="pvImg" src="${src}" alt="" width="120" height="72" loading="lazy" decoding="async" draggable="false">`;
+  }
   if (cat === 'size'){ const d = Math.round(12 * it.mult); return `<div class="hd" style="width:${d}px;height:${d}px"></div>`; }
-  return it.pv;
+  return escapeHTML(it.pv);
 }
 function renderShop(){
   $('shop').querySelector('h2').textContent = 'Магазин';
@@ -127,25 +166,29 @@ function renderShop(){
   shopCoins.textContent = Math.floor(save.coins);
   tabsEl.innerHTML = TABS.map(([id, n]) => `<button class="tab ${id === tab ? 'on' : ''}" data-tab="${id}">${n}</button>`).join('');
   let html = '';
+  const anim = consumeStagger();
   if (tab === 'upg'){
     html += `<div class="hint">Улучшения постоянные: действуют во всех следующих забегах.</div>`;
-    for (const u of UPGS){
+    for (let idx = 0; idx < UPGS.length; idx++){
+      const u = UPGS[idx];
       const lvl = save.upg[u.id] || 0, max = u.prices.length;
       const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
       let btn;
       if (lvl >= max) btn = `<button class="buy max" disabled>Макс.</button>`;
       else { const p = u.prices[lvl]; btn = `<button class="buy ${save.coins >= p ? '' : 'dim'}" data-act="up" data-id="${u.id}"><span class="ci">${ICONS.coin}</span>${p}</button>`; }
-      html += `<div class="card"><div class="pv">${u.pv}</div><div class="tx"><div class="nm">${u.name}</div><div class="ds">${u.desc}</div><div class="pips">${pips}</div></div>${btn}</div>`;
+      html += `<div class="card${staggerCls(idx, anim)}"${staggerStyle(idx, anim)}><div class="pv">${u.pv}</div><div class="tx"><div class="nm">${u.name}</div><div class="ds">${u.desc}</div><div class="pips">${pips}</div></div>${btn}</div>`;
     }
   } else {
     if (tab === 'size') html += `<div class="hint">Большая голова сама подхватывает еду, бонусы и пыльцу рядом с собой — но так же заденет и дебаф. ×1.3 — 4 соседние клетки, ×1.6 — все 8 соседей, ×2 — до 2 клеток. Стены и лава по-прежнему опасны только при входе в клетку.</div>`;
-    for (const it of CATS[tab]){
+    const items = CATS[tab];
+    for (let idx = 0; idx < items.length; idx++){
+      const it = items[idx];
       const owned = save.owned[tab].includes(it.id), eq = save.eq[tab] === it.id;
       let btn;
       if (eq) btn = `<button class="buy sel" disabled>Выбрано</button>`;
       else if (owned) btn = `<button class="buy" data-act="eq" data-cat="${tab}" data-id="${it.id}">Выбрать</button>`;
       else btn = `<button class="buy ${save.coins >= it.price ? '' : 'dim'}" data-act="buy" data-cat="${tab}" data-id="${it.id}"><span class="ci">${ICONS.coin}</span>${it.price}</button>`;
-      html += `<div class="card ${eq ? 'eq' : ''}"><div class="pv">${previewHTML(tab, it)}</div><div class="tx"><div class="nm">${it.name}</div><div class="ds">${it.desc}</div></div>${btn}</div>`;
+      html += `<div class="card ${eq ? 'eq' : ''}${staggerCls(idx, anim)}"${staggerStyle(idx, anim)}><div class="pv">${previewHTML(tab, it)}</div><div class="tx"><div class="nm">${it.name}</div><div class="ds">${it.desc}</div></div>${btn}</div>`;
     }
   }
   listEl.innerHTML = html;
@@ -179,12 +222,14 @@ function sortedQuestList(list, filter, dailyOrdered){
   });
   return arr;
 }
-function questCardHTML(q, done){
+function questCardHTML(q, done, idx){
   const progress = questProgress(q);
   const pct = done ? 100 : Math.min(100, progress / q.goal * 100);
   const ready = !done && progress >= q.goal;
   const tier = q.tier ? `<em class="qTier">Ранг ${ROMAN[q.tier - 1] || q.tier}</em>` : '';
-  return `<div class="questCard ${ready ? 'ready' : ''} ${done ? 'done' : ''}">
+  const stCls = idx >= 0 && idx < 10 ? ' stagger' : '';
+  const stStyle = idx >= 0 && idx < 10 ? ` style="--i:${idx}"` : '';
+  return `<div class="questCard ${ready ? 'ready' : ''} ${done ? 'done' : ''}${stCls}"${stStyle}>
     <div class="questTop"><span>${escapeHTML(q.title)}${tier}</span><span class="qReward">+${q.reward} ${ICONS.coin}</span></div>
     <div class="questDesc">${escapeHTML(q.desc)}</div>
     <div class="questBar"><i style="width:${pct}%"></i></div>
@@ -208,6 +253,7 @@ function renderQuestTab(kind, list, allDone){
   const tag = isQuest ? 'quest' : 'task';
   const doneList = isTask ? sortedQuestList(list, 'done', true) : list.filter(q => save.quests[q.id]);
   const showDoneBlock = (filter === 'active' || filter === 'ready') && doneList.length > 0;
+  const anim = consumeStagger();
   let html = `<div class="profileSection">${label} · ${allDone} / ${list.length}</div>`;
   html += `<div class="goalsSummary"><span>Готово к награде: <b>${readyCount}</b></span><span>В работе: <b>${activeCount}</b></span></div>`;
   if (isTask) html += `<div class="hint dailyHint">Задания сбрасываются и перемешиваются каждый день. Сегодня: ${escapeHTML(save.tasksDay || localDayKey())}</div>`;
@@ -216,7 +262,7 @@ function renderQuestTab(kind, list, allDone){
   if (showDoneBlock){
     const dShown = doneList.slice(0, goalsState[doneKey]);
     html += `<div class="doneHead"><span>ВЫПОЛНЕННЫЕ</span><b>${doneList.length}</b></div>`;
-    html += `<div class="doneBlock">${dShown.map(q => questCardHTML(q, true)).join('')}</div>`;
+    html += `<div class="doneBlock">${dShown.map((q, i) => questCardHTML(q, true, anim ? i : -1)).join('')}</div>`;
     if (doneList.length > dShown.length){
       const rest = doneList.length - dShown.length;
       html += `<button class="moreBtn moreDone" data-goals-more="${tag}Done">Показать ещё ${Math.min(doneStep, rest)} · осталось ${rest}</button>`;
@@ -235,7 +281,7 @@ function renderQuestTab(kind, list, allDone){
     }
     return html;
   }
-  html += shown.map(q => questCardHTML(q, !!save.quests[q.id])).join('');
+  html += shown.map((q, i) => questCardHTML(q, !!save.quests[q.id], anim ? i : -1)).join('');
   if (arr.length > shown.length){
     const rest = arr.length - shown.length;
     html += `<button class="moreBtn" data-goals-more="${tag}">Показать ещё ${Math.min(pageStep, rest)} · осталось ${rest}</button>`;
@@ -260,17 +306,20 @@ function renderAchTab(){
   html += `<div class="filterRow">${[['all', 'Все', doneTotal, total], ...RARITY_ORDER.map(r => [r, RARITIES[r].plural, rarCounts[r].done, rarCounts[r].total])].map(([id, lbl, d, t]) =>
     `<button class="fbtn rbtn-${id} ${goalsState.achRarity === id ? 'on' : ''}" data-goal-rarity="${id}">${lbl} <i>${d}/${t}</i></button>`).join('')}</div>`;
   const arr = ACHIEVEMENTS_SORTED.filter(a => goalsState.achRarity === 'all' || a.rarity === goalsState.achRarity);
+  const anim = consumeStagger();
   let lastRarity = null;
-  html += arr.map(a => {
+  html += arr.map((a, idx) => {
     const rar = RARITIES[a.rarity] || RARITIES.common;
     let head = '';
     if (a.rarity !== lastRarity){
       lastRarity = a.rarity;
       head = `<div class="rarHead" style="--rc:${rar.color}">${rar.plural.toUpperCase()} · ${rarCounts[a.rarity].done} / ${rarCounts[a.rarity].total}</div>`;
     }
+    const stCls = staggerCls(idx, anim);
+    const stStyle = staggerStyle(idx, anim);
     const done = !!save.achievements[a.id];
     if (isAchSecret(a)){
-      return `${head}<div class="achievement locked r-${a.rarity} secret">
+      return `${head}<div class="achievement locked r-${a.rarity} secret${stCls}"${stStyle}>
         <span class="aico secretIco">❓</span>
         <div class="aBody">
           <b>???<em class="rarBadge" style="color:${rar.color};border-color:${rar.color}66;background:${rar.color}1a">${rar.name}</em></b>
@@ -282,7 +331,7 @@ function renderAchTab(){
     const progress = Math.min(a.goal, achProgress(a));
     const pct = Math.min(100, progress / (a.goal || 1) * 100);
     const rewardHtml = a.rarity === 'legendary' && a.reward > 0 ? `<span class="legReward">+${a.reward} ${ICONS.coin}</span>` : '';
-    return `${head}<div class="achievement ${done ? 'done' : 'locked'} r-${a.rarity}">
+    return `${head}<div class="achievement ${done ? 'done' : 'locked'} r-${a.rarity}${stCls}"${stStyle}>
       <span class="aico">${a.icon || ICONS.record}</span>
       <div class="aBody">
         <b>${escapeHTML(a.title)}<em class="rarBadge" style="color:${rar.color};border-color:${rar.color}66;background:${rar.color}1a">${rar.name}</em></b>
@@ -299,11 +348,12 @@ function renderMaps(){
   $('shop').querySelector('h2').textContent = 'Карты';
   tabsEl.style.display = 'none'; listEl.style.display = '';
   shopCoins.textContent = Math.floor(save.coins);
-  const mapsHtml = MAPS.map(m=>{
+  const animMap = consumeStagger();
+  const mapsHtml = MAPS.map((m, idx)=>{
     const owned=save.ownedMaps.includes(m.id), selected=save.map===m.id;
     const rec = Math.max(save.bestByMap[m.id] || 0, selected ? Math.max(runMaxScore || 0, score || 0) : 0);
     const action = selected ? '<button class="buy sel" disabled>Выбрана</button>' : owned ? `<button class="buy" data-map="${m.id}">Выбрать</button>` : `<button class="buy ${save.coins>=m.price?'':'dim'}" data-buy-map="${m.id}"><span class="ci">${ICONS.coin}</span>${m.price}</button>`;
-    return `<div class="mapCard ${selected?'cur':''}"><div class="mapTop"><div class="mapPreview" style="background:${m.preview}"></div><div class="tx"><div class="nm">${m.name}${selected?'<span class="curBadge">сейчас</span>':''}</div><div class="ds">${m.desc}</div><div class="ds mapRec">Рекорд: ${rec > 0 ? rec + ' очк.' : '—'}</div></div>${action}</div><div class="mapAbout">${m.about}</div></div>`;
+    return `<div class="mapCard ${selected?'cur':''}${staggerCls(idx, animMap, 8)}"${staggerStyle(idx, animMap, 8)}><div class="mapTop"><div class="mapPreview" style="background:${m.preview}"></div><div class="tx"><div class="nm">${m.name}${selected?'<span class="curBadge">сейчас</span>':''}</div><div class="ds">${m.desc}</div><div class="ds mapRec">Рекорд: ${rec > 0 ? rec + ' очк.' : '—'}</div></div>${action}</div><div class="mapAbout">${m.about}</div></div>`;
   }).join('');
   const statsHtml = MAPS.map(m=>{
     const ms = (isObj(save.mapStats) && isObj(save.mapStats[m.id])) ? save.mapStats[m.id] : {};
@@ -370,6 +420,7 @@ listEl.addEventListener('click', e=>{
     const [type, val] = flt.dataset.goalFilter.split(':');
     if (type === 'task'){ goalsState.taskFilter = val; goalsState.taskShown = 10; goalsState.taskDoneShown = 10; }
     else { goalsState.questFilter = val; goalsState.questShown = 24; goalsState.questDoneShown = 10; }
+    staggerOnce = true;
     clickSound();
     renderGoals();
     listEl.scrollTop = 0;
@@ -379,6 +430,7 @@ listEl.addEventListener('click', e=>{
   if (rf){
     goalsState.achRarity = rf.dataset.goalRarity;
     goalsState.achShown = 40;
+    staggerOnce = true;
     clickSound();
     renderGoals();
     listEl.scrollTop = 0;
@@ -468,6 +520,29 @@ function handleThemeClick(){
   const t = this.dataset.theme;
   save.ui = save.ui || {}; save.ui.theme = t; persist(); applyAccent(); renderProfile();
 }
+function uiStyleDescription(style){
+  return style === 'material'
+    ? 'Material Design 3 — плотные тональные поверхности без размытия, максимальный FPS'
+    : 'Liquid Glass — полупрозрачное стекло и размытие';
+}
+function setUiStyle(style){
+  const next = style === 'material' ? 'material' : 'glass';
+  save.ui = save.ui || {};
+  if (save.ui.uiStyle === next) return;
+  save.ui.uiStyle = next;
+  persist();
+  applyUiStyle();
+  clickSound();
+  document.querySelectorAll('.uiStyleOpt').forEach(b => {
+    const on = b.dataset.uiStyleChoice === next;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const desc = $('uiStyleDesc');
+  if (desc) desc.textContent = uiStyleDescription(next);
+  if (typeof layout === 'function') layout();
+  if (shopOpen && panelPage === 'profile') requestAnimationFrame(() => { if (typeof drawRadar === 'function') drawRadar(); if (typeof drawProgress === 'function') drawProgress(); });
+}
 
 function renderProfile(){
   $('shop').querySelector('h2').textContent = 'Профиль';
@@ -482,6 +557,7 @@ function renderProfile(){
   ];
   const radarH = '<canvas id="radar" width="240" height="240"></canvas>';
   const progH = '<canvas id="progress" width="300" height="96"></canvas>';
+  const uiStyle = (save.ui && save.ui.uiStyle) === 'material' ? 'material' : 'glass';
   const skills = skillValues();
   const skillsHtml = `<div class="skillStats">${skills.map(s => `<div><span>${s.label}</span><b>${escapeHTML(s.val)} <i>из 1000</i></b></div>`).join('')}</div>`;
   listEl.innerHTML = `
@@ -515,6 +591,13 @@ function renderProfile(){
     <div class="profileSection">НАСТРОЙКИ</div>
     <div class="settingsRow"><span>Звук</span><button class="soundToggle" id="soundToggle">${soundOn?'ВКЛ':'ВЫКЛ'}</button></div>
     <div class="settingsRow"><span>Цвет интерфейса</span><div class="themeRow">${THEMES.map(t=>`<button class="themeDot" data-theme="${t.id}" title="${t.name}" aria-label="${t.name}" style="width:32px;height:32px;border-radius:50%;border:2px solid ${((save.ui&&save.ui.theme)||'white')===t.id?'#fff':'transparent'};background:${t.c};padding:0"></button>`).join('')}</div></div>
+    <div class="uiStyleRow">
+      <div class="settingsMeta"><b>Стиль интерфейса</b><small id="uiStyleDesc">${uiStyleDescription(uiStyle)}</small></div>
+      <div class="uiStyleSwitch" role="group" aria-label="Стиль интерфейса">
+        <button type="button" class="uiStyleOpt ${uiStyle === 'glass' ? 'on' : ''}" data-ui-style-choice="glass" aria-pressed="${uiStyle === 'glass'}"><span class="uiPrev uiPrev-glass"></span><span>Liquid Glass</span></button>
+        <button type="button" class="uiStyleOpt ${uiStyle === 'material' ? 'on' : ''}" data-ui-style-choice="material" aria-pressed="${uiStyle === 'material'}"><span class="uiPrev uiPrev-material"></span><span>Material 3</span></button>
+      </div>
+    </div>
     <div class="settingsRow"><span>Режим производительности</span><button class="soundToggle" id="lowFxBtn" aria-pressed="${lowFX}">${lowFX?'ВКЛ':'ВЫКЛ'}</button></div>
     <div class="hint" style="margin:2px 0 10px">${lowFX?'Экономная графика: без свечения и размытий — для слабых устройств.':'Обычная графика. Включите, если игра тормозит.'}</div>
     <div class="profileSection">СОХРАНЕНИЕ</div>
@@ -551,6 +634,7 @@ function renderProfile(){
     d.removeEventListener('click', handleThemeClick);
     d.addEventListener('click', handleThemeClick);
   });
+  document.querySelectorAll('.uiStyleOpt').forEach(b => b.addEventListener('click', () => setUiStyle(b.dataset.uiStyleChoice)));
   const st=$('soundToggle'); if(st) st.addEventListener('click',()=>{toggleSound(); st.textContent=soundOn?'ВКЛ':'ВЫКЛ';});
   let vt=0,vtT=0; const vr=$('versionRow'); if(vr){vr.addEventListener('click',()=>{const t=Date.now();if(t-vtT>3000)vt=0;vtT=t;vt++;if(DEV_TOOLS && vt>=10){devPanelOpen=true;$('devPanel').style.display='block';vt=0;}});}
   const da=$('devApply'); if(da) da.addEventListener('click',()=>{
@@ -655,10 +739,12 @@ tabsEl.addEventListener('click', e => {
     goalTab = b.dataset.goal;
     if (goalTab === 'campaign'){ goalsState.questShown = 24; goalsState.questDoneShown = 10; }
     else if (goalTab === 'quests'){ goalsState.taskShown = 10; goalsState.taskDoneShown = 10; }
+    staggerOnce = true;
     renderGoals();
   } else {
     tab = b.dataset.tab;
     save.ui = save.ui || {}; save.ui.tab = tab; persist();
+    staggerOnce = true;
     renderShop();
   }
   listEl.scrollTop = 0;

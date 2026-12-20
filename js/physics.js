@@ -619,7 +619,7 @@ function tick(){
       earn(gain * 2 * coinMult() + (fGold ? (save.upg.goldCoin || 0) : 0));
       if (evtActive('bloom')) earn(1);
       const x = cellX(f.x), y = cellY(f.y);
-      rings.push({ x, y, life: 24 });
+      if (!lowFX) rings.push({ x, y, life: 30, max: 30, color: fGold ? '#ffd23f' : '#ffffff', light: true });
       burstAt(x, y, 16, fGold ? '#ffd23f' : '#fff');
       floatText(x, y - cell * .8, '+' + gain, fGold ? '#ffd23f' : '#fff');
     }

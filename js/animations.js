@@ -598,6 +598,35 @@ function drawLava(){
   }
 }
 
+// Мягкое сглаживание тела: сплайн Катмулла-Рома по центрам сегментов (от хвоста к голове).
+// При разрывах (порталы/перенос через край) сегмент рисуется прямо, без выбросов.
+function buildSnakeSamples(P, L){
+  const n = P.length, S = [];
+  if (n < 2){ if (n === 1) S.push(P[0].x, P[0].y, 1); return S; }
+  const at = i => P[Math.max(0, Math.min(n - 1, i))];
+  for (let j = n - 1; j >= 1; j--){
+    const p1 = P[j], p2 = P[j - 1], p0 = at(j + 1), p3 = at(j - 2);
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const jump = dist > cell * 2.2 || Math.hypot(p1.x - p0.x, p1.y - p0.y) > cell * 2.2 || Math.hypot(p2.x - p3.x, p2.y - p3.y) > cell * 2.2;
+    const steps = Math.max(1, Math.ceil(dist / (cell * (lowFX ? .28 : .08))));
+    const qStart = j === n - 1 ? 0 : 1;
+    for (let q = qStart; q <= steps; q++){
+      const t = q / steps;
+      let x, y;
+      if (jump){
+        x = p1.x + (p2.x - p1.x) * t;
+        y = p1.y + (p2.y - p1.y) * t;
+      } else {
+        const t2 = t * t, t3 = t2 * t;
+        x = 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+        y = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+      }
+      const bodyPos = (n - 1 - j) + t;
+      S.push(x, y, 1 - ((n - 1) - bodyPos) / L);
+    }
+  }
+  return S;
+}
 function drawSnake(e){
   const n = snake.length, W = cell * COLS, H = cell * ROWS;
   const P = snake.map((b, i) => {
@@ -608,24 +637,10 @@ function drawSnake(e){
     return { x: ox + (a.x + dx * e + .5) * cell, y: oy + (a.y + dy * e + .5) * cell };
   });
   tailPx = P[n - 1];
-  const bw = cell * (.74 + pop * .08), hr = cell * .46 * headMult * (1 + pop * .1);
+  const breathe = lowFX ? 0 : (Math.sin(gameTime / 210) * .5 + .5) * .04;
+  const bw = cell * (.74 + pop * .08), hr = cell * .46 * headMult * (1 + pop * .1 + breathe);
   const L = Math.max(n - 1, 7);
-
-  const S = [];
-  for (let j = n - 1; j >= 0; j--){
-    const s = j === 0 ? P[0] : mid(P[j - 1], P[j]);
-    const en = j === n - 1 ? P[n - 1] : mid(P[j], P[j + 1]);
-    const ct = P[j];
-    const len = Math.hypot(ct.x - s.x, ct.y - s.y) + Math.hypot(en.x - ct.x, en.y - ct.y);
-    const steps = Math.max(lowFX ? 1 : 2, Math.ceil(len / (cell * (lowFX ? .2 : .09))));
-    const i0 = j === 0 ? 0 : j - .5, i1 = j === n - 1 ? n - 1 : j + .5;
-    for (let q = 0; q <= steps; q++){
-      const t = 1 - q / steps, mt = 1 - t;
-      S.push(mt * mt * s.x + 2 * mt * t * ct.x + t * t * en.x,
-             mt * mt * s.y + 2 * mt * t * ct.y + t * t * en.y,
-             1 - (i0 + (i1 - i0) * t) / L);
-    }
-  }
+  const S = buildSnakeSamples(P, L);
 
   let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
   for (const p of P){ minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); }
@@ -701,10 +716,21 @@ function drawSnake(e){
 }
 
 function drawFx(){
-  for (const r of rings){
-    const a = r.life / 24, rad = cell * (.3 + (1 - a) * 1.1);
-    ctx.strokeStyle = `rgba(255,255,255,${a * .8})`; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
+  if (!lowFX){
+    for (const r of rings){
+      const max = r.max || 24, a = Math.max(0, r.life / max);
+      const rad = cell * (.3 + (1 - a) * (r.light ? 1.5 : 1.1));
+      const col = r.color || '#ffffff';
+      if (r.light){
+        ctx.globalAlpha = a * .26; ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(3, cell * .2) * (.6 + (1 - a) * .8);
+        ctx.beginPath(); ctx.arc(r.x, r.y, rad * .92, 0, TAU); ctx.stroke();
+      }
+      ctx.globalAlpha = a * .85; ctx.strokeStyle = col;
+      ctx.lineWidth = r.light ? Math.max(2, cell * .09) : 2;
+      ctx.beginPath(); ctx.arc(r.x, r.y, rad, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
   const pstep = lowFX && parts.length > 60 ? 2 : 1;
   for (let i = 0; i < parts.length; i += pstep){

@@ -97,10 +97,34 @@ function updateGoalBadge(){
 function showDeathFlash(){
   const fl = $('deathFlash');
   if (!fl) return;
-  fl.style.opacity = '1';
-  setTimeout(() => { fl.style.opacity = '0'; }, 200);
+  fl.style.opacity = '0.8';
+  setTimeout(() => { fl.style.opacity = '0'; }, 90);
+}
+let deathCountRaf = 0, deathCountTargets = { score: 0, coins: 0 };
+function animateDeathCounters(targetScore, targetCoins){
+  if (deathCountRaf){ cancelAnimationFrame(deathCountRaf); deathCountRaf = 0; }
+  const scoreNode = $('deadScore'), coinsNode = $('deadCoins');
+  const finish = () => {
+    if (scoreNode) scoreNode.textContent = 'Счёт ' + targetScore;
+    if (coinsNode) coinsNode.textContent = '+' + targetCoins;
+  };
+  if (!scoreNode && !coinsNode) return;
+  if (lowFX || typeof requestAnimationFrame !== 'function'){ finish(); return; }
+  const dur = 500, t0 = performance.now();
+  const ease = p => 1 - Math.pow(1 - p, 3);
+  const step = now => {
+    if (state !== 'dead'){ deathCountRaf = 0; return; }
+    const p = Math.min(1, Math.max(0, (now - t0) / dur)), e = ease(p);
+    if (scoreNode) scoreNode.textContent = 'Счёт ' + Math.round(targetScore * e);
+    if (coinsNode) coinsNode.textContent = '+' + Math.round(targetCoins * e);
+    if (p < 1) deathCountRaf = requestAnimationFrame(step);
+    else { deathCountRaf = 0; finish(); }
+  };
+  deathCountRaf = requestAnimationFrame(step);
 }
 function ui(){
+  if (deathCountRaf){ cancelAnimationFrame(deathCountRaf); deathCountRaf = 0; }
+  overlay.classList.toggle('gameover', state === 'dead');
   const pb = $('pauseBtn');
   if (pb){
     const show = (state === 'play' || state === 'paused') && !shopOpen;
@@ -122,11 +146,12 @@ function ui(){
   } else if (state === 'dead'){
     const mapRec = Math.max(save.bestByMap[save.map] || 0, runMaxScore, score);
     const secs = Math.floor(runTime / 1000);
-    html += `<div class="s">Счёт ${score}</div><div class="r">${newRecord ? ICONS.record + ' Новый рекорд!' : 'Рекорд ' + best}</div>` +
+    deathCountTargets = { score: Math.max(0, Math.round(score)), coins: Math.max(0, Math.round(runCoins)) };
+    html += `<div class="s" id="deadScore">Счёт 0</div><div class="r">${newRecord ? ICONS.record + ' Новый рекорд!' : 'Рекорд ' + best}</div>` +
             `<div class="ovStats">` +
             `<div><b>${secs} сек</b><span>время</span></div>` +
             `<div><b>${mapRec}</b><span>рекорд карты</span></div>` +
-            `<div><b>+${Math.round(runCoins)}</b><span>монет</span></div>` +
+            `<div><b id="deadCoins">+0</b><span>монет</span></div>` +
             `<div><b>${collected}</b><span>бонусов</span></div>` +
             `</div>`;
   } else if (state === 'paused'){
@@ -138,6 +163,7 @@ function ui(){
           `<div class="ovrow"><button class="shopbtn">Магазин<em>${Math.floor(save.coins)}</em></button></div>`;
   overlay.innerHTML = html;
   overlay.classList.remove('hide');
+  if (state === 'dead') animateDeathCounters(deathCountTargets.score, deathCountTargets.coins);
 }
 
 

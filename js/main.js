@@ -30,6 +30,7 @@ if (save.ui){
   save.ui.shopOpen = false; save.ui.panelPage = 'game';
 }
 applyAccent();
+applyUiStyle();
 applyIcons();
 layout(); reset(); ui();
 if (shopOpen){
