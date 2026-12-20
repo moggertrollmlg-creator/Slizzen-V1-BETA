@@ -1,7 +1,7 @@
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;min-height:100dvh;overflow:hidden;overscroll-behavior:none;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  html,body{margin:0;width:100%;height:100%;height:100dvh;min-height:100dvh;overflow:hidden;overscroll-behavior:none;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
     font-family:-apple-system,system-ui,"SF Pro Display",Roboto,sans-serif;
-    background:radial-gradient(130% 42% at 50% -8%,rgba(255,255,255,.18),transparent 62%),#050505}
+    background:#08090d}
   button{font-family:inherit;touch-action:manipulation;position:relative;overflow:hidden}
   button::after{content:"";position:absolute;top:50%;left:50%;width:0;height:0;background:rgba(255,255,255,.3);border-radius:50%;transform:translate(-50%,-50%);transition:width .2s ease-out,height .2s ease-out;pointer-events:none;z-index:1}
   button:active::after{width:200%;height:200%;transition:0s}
@@ -9,7 +9,7 @@
   #pauseBtn:active{transform:scale(.9)}
   #pauseBtn.pulse{animation:pulse 2s infinite}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-  #deathFlash{position:fixed;inset:0;z-index:50;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s ease-out}
+  #deathFlash{position:fixed;inset:0;z-index:50;background:#fff;opacity:0;pointer-events:none;transition:opacity .22s ease-out}
   canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;z-index:1}
   #list canvas{position:static;width:100%;height:auto;touch-action:none;z-index:auto;display:block;margin:0 auto}
 
@@ -303,3 +303,244 @@
   .timeWarn{margin:0 0 10px;padding:10px 12px;border-radius:15px;background:rgba(255,90,90,.12);border:1px solid rgba(255,110,110,.45);color:#ffb3b3;font-size:12px;font-weight:600;line-height:1.35}
   .toast.r-guard{border-color:#ff8b8b;box-shadow:0 10px 34px rgba(0,0,0,.45),0 0 22px -6px rgba(255,110,110,.65),inset 0 1px 0 rgba(255,255,255,.3)}
   .toast.r-guard .tx small{color:#ff9b9b}
+
+  /* ---------- переключатель стиля интерфейса (Liquid Glass / Material 3) ---------- */
+  .uiStyleRow{display:flex;flex-direction:column;gap:10px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+  .uiStyleRow .settingsMeta small{color:rgba(255,255,255,.5)}
+  .uiStyleSwitch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .uiStyleOpt{height:44px;min-height:44px;padding:0 10px;border-radius:999px;border:1px solid transparent;background:transparent;color:rgba(255,255,255,.74);font-size:12.5px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;transition:transform .12s ease,background .18s ease,color .18s ease,box-shadow .18s ease}
+  .uiStyleOpt.on{background:var(--accent,#fff);color:#0b0c10;border-color:var(--accent,#fff);box-shadow:0 4px 14px -6px var(--accent,#fff)}
+  .uiStyleOpt:active{transform:scale(.96)}
+  .uiPrev{width:18px;height:18px;flex:none;border-radius:50%}
+  .uiPrev-glass{background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.95),rgba(255,255,255,.22) 48%,rgba(255,255,255,.05) 75%);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 1px rgba(255,255,255,.65)}
+  .uiPrev-material{background:linear-gradient(135deg,var(--accent,#fff) 0 52%,#2a2e36 52% 100%);border-radius:6px;border:1px solid rgba(255,255,255,.28)}
+  .uiStyleOpt.on .uiPrev-glass{border-color:rgba(0,0,0,.35);box-shadow:inset 0 1px 1px rgba(255,255,255,.8)}
+  .uiStyleOpt.on .uiPrev-material{border-color:rgba(0,0,0,.35)}
+
+  /* ============================================================
+     Material Design 3 (Material You) — body[data-ui-style="material"]
+     Плотные тональные поверхности, без backdrop-filter, max FPS
+     ============================================================ */
+  html:has(body[data-ui-style="material"]){background:#111318}
+  body[data-ui-style="material"]{
+    background:#111318;
+    font-family:Roboto,"Google Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  body[data-ui-style="material"] *,
+  body[data-ui-style="material"] *::before,
+  body[data-ui-style="material"] *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  body[data-ui-style="material"] button{transition:transform .12s cubic-bezier(.2,0,0,1),background-color .15s ease,border-color .15s ease,color .15s ease;filter:none}
+  body[data-ui-style="material"] button:active{transform:scale(.95);filter:none}
+  body[data-ui-style="material"] button::after{background:rgba(0,0,0,.16)}
+  body[data-ui-style="material"] .card:not(.stagger){animation:none}
+
+  /* HUD */
+  body[data-ui-style="material"] #score{color:#e6e1e5;text-shadow:none;font-weight:800}
+  body[data-ui-style="material"] #lvl{background:#1e2126;border-color:#3b3e46;color:#c4c7cd;border-radius:999px}
+  body[data-ui-style="material"] .chip{background:#1e2126;border-color:#3b3e46;border-radius:999px;box-shadow:none}
+  body[data-ui-style="material"] .chip span{color:#9aa0a6}
+  body[data-ui-style="material"] .chip i{color:#e6e1e5}
+  body[data-ui-style="material"] .chip.gold i{color:#ffd18c}
+  body[data-ui-style="material"] .chip.rec{border-color:var(--accent,#fff);box-shadow:none}
+  body[data-ui-style="material"] .chip.combo-hot,body[data-ui-style="material"] #chipCombo.combo-fever{border-color:#ffd23f;box-shadow:none}
+  body[data-ui-style="material"] #fx .pill{background:#1e2126;border-color:#3b3e46;border-radius:999px}
+  body[data-ui-style="material"] #pauseBtn{background:#23262c;border:1px solid #44474e;border-radius:999px;box-shadow:none;backdrop-filter:none}
+  body[data-ui-style="material"] #board{border-color:#3b3e46;border-radius:24px}
+
+  /* Оверлей и игровые кнопки */
+  body[data-ui-style="material"] #overlay{background:rgba(10,12,16,.86);border-radius:24px}
+  body[data-ui-style="material"] #overlay .s{color:#e6e1e5}
+  body[data-ui-style="material"] #overlay .r,body[data-ui-style="material"] #overlay .ovMeta{color:#a9adb5}
+  body[data-ui-style="material"] #overlay .ovStats div{background:#1e2126;border-color:#3b3e46;border-radius:18px;animation:none}
+  body[data-ui-style="material"] #overlay .play{background:var(--accent,#e6e1e5);box-shadow:none}
+  body[data-ui-style="material"] #overlay .play svg path{fill:#101216;stroke:#101216}
+  body[data-ui-style="material"] .shopbtn{background:#262a30;border:1px solid #44474e;color:#e6e1e5;border-radius:999px;box-shadow:none}
+  body[data-ui-style="material"] .shopbtn em{color:#ffd18c}
+
+  /* Магазин и панели */
+  body[data-ui-style="material"] #shop{background:#14161a;border-left:1px solid #34373d;border-right:1px solid #34373d;box-shadow:none;border-radius:0;padding-bottom:calc(env(safe-area-inset-bottom) + 92px)}
+  body[data-ui-style="material"] #shop .top{padding:10px 0 12px}
+  body[data-ui-style="material"] #shop h2{color:#e6e1e5;letter-spacing:-.01em}
+  body[data-ui-style="material"] .coins{background:#1e2126;border:1px solid #3b3e46;border-radius:999px;color:#e6e1e5}
+  body[data-ui-style="material"] .x{background:#262a30;border:1px solid #44474e;color:#e6e1e5;border-radius:999px}
+  body[data-ui-style="material"] .tab{background:#1e2126;border:1px solid #3b3e46;color:#c4c7cd;border-radius:999px;box-shadow:none}
+  body[data-ui-style="material"] .tab.on{background:var(--accent,#fff);border-color:var(--accent,#fff);color:#101216}
+  body[data-ui-style="material"] .hint{color:#969aa2}
+  body[data-ui-style="material"] .card{background:#1e2126;border:1px solid #3a3d45;border-radius:20px;box-shadow:none}
+  body[data-ui-style="material"] .card.eq{border-color:var(--accent,#fff);box-shadow:none;background:#22262c}
+  body[data-ui-style="material"] .pv{background:#14161a;border-color:#3a3d45;border-radius:14px}
+  body[data-ui-style="material"] .nm{color:#e6e1e5}
+  body[data-ui-style="material"] .ds{color:#a6aab2}
+  body[data-ui-style="material"] .pips i{background:#3a3d45}
+  body[data-ui-style="material"] .pips i.on{background:var(--accent,#fff)}
+  body[data-ui-style="material"] .buy{background:var(--accent,#fff);color:#101216;border-radius:999px;box-shadow:none;font-weight:800}
+  body[data-ui-style="material"] .buy.dim{background:#2b2e34;color:#8c9098}
+  body[data-ui-style="material"] .buy.sel{background:transparent;color:var(--accent,#fff);border:1px solid var(--accent,#fff)}
+  body[data-ui-style="material"] .buy.max{background:transparent;color:var(--accent,#fff);border:1px solid var(--accent,#fff)}
+
+  /* Карты и статистика */
+  body[data-ui-style="material"] .mapCard,body[data-ui-style="material"] .mapStatsCard{background:#1e2126;border:1px solid #3a3d45;border-radius:20px;box-shadow:none}
+  body[data-ui-style="material"] .mapCard.cur,body[data-ui-style="material"] .mapStatsCard.cur{border-color:var(--accent,#fff);box-shadow:none;background:#22262c}
+  body[data-ui-style="material"] .mapPreview{border-color:#44474e;border-radius:14px}
+  body[data-ui-style="material"] .mapRec{color:#b8bcc4}
+  body[data-ui-style="material"] .mapAbout{border-top-color:#30333a;color:#a6aab2}
+  body[data-ui-style="material"] .msHead b{color:#e6e1e5}
+  body[data-ui-style="material"] .msHead span{color:#999da5}
+  body[data-ui-style="material"] .msGrid div,body[data-ui-style="material"] .metric,body[data-ui-style="material"] .skillStats div{background:#1e2126;border:1px solid #3a3d45;border-radius:16px}
+  body[data-ui-style="material"] .msGrid span,body[data-ui-style="material"] .metric span,body[data-ui-style="material"] .skillStats span{color:#9aa0a6}
+  body[data-ui-style="material"] .curBadge{background:var(--accent,#fff);color:#101216;border-radius:999px}
+
+  /* Профиль */
+  body[data-ui-style="material"] .profileHero{background:#1e2126;border:1px solid #3a3d45;border-radius:24px;box-shadow:none}
+  body[data-ui-style="material"] .avatar{background:#2a2e35;border-color:#44474e;border-radius:18px}
+  body[data-ui-style="material"] .profileNick{color:#e6e1e5}
+  body[data-ui-style="material"] .profileSub{color:#9aa0a6}
+  body[data-ui-style="material"] .xpbar{background:#32353c}
+  body[data-ui-style="material"] .xpbar i{background:var(--accent,#fff)}
+  body[data-ui-style="material"] .profileSection{color:#9aa0a6}
+  body[data-ui-style="material"] .settingsRow,body[data-ui-style="material"] .uiStyleRow{border-bottom-color:#30333a}
+  body[data-ui-style="material"] .soundToggle{background:#262a30;border:1px solid #44474e;color:#e6e1e5;border-radius:999px}
+  body[data-ui-style="material"] .themeDot{border-width:2px}
+  body[data-ui-style="material"] .uiStyleSwitch{background:#1b1e23;border-color:#3a3d45;border-radius:999px;backdrop-filter:none}
+  body[data-ui-style="material"] .uiStyleOpt{color:#c4c7cd}
+  body[data-ui-style="material"] .uiStyleOpt.on{background:var(--accent,#fff);color:#101216;box-shadow:none}
+  body[data-ui-style="material"] .versionRow{border-top-color:#30333a}
+  body[data-ui-style="material"] .versionRow button{color:#969aa2}
+
+  /* Цели: задания, квесты, достижения */
+  body[data-ui-style="material"] .fbtn{background:#1e2126;border:1px solid #3b3e46;border-radius:999px}
+  body[data-ui-style="material"] .fbtn.on{background:var(--accent,#fff);border-color:var(--accent,#fff);color:#101216}
+  body[data-ui-style="material"] .fbtn.on i{color:rgba(0,0,0,.65)}
+  body[data-ui-style="material"] .fbtn.rbtn-legendary.on{background:#ffd23f;color:#1a1300;border-color:#ffd23f}
+  body[data-ui-style="material"] .fbtn.rbtn-epic.on{background:#c084fc;color:#160726;border-color:#c084fc}
+  body[data-ui-style="material"] .fbtn.rbtn-rare.on{background:#38bdf8;color:#03131d;border-color:#38bdf8}
+  body[data-ui-style="material"] .fbtn.rbtn-uncommon.on{background:#4ade80;color:#03180a;border-color:#4ade80}
+  body[data-ui-style="material"] .questCard{background:#1e2126;border:1px solid #3a3d45;border-radius:20px;box-shadow:none}
+  body[data-ui-style="material"] .questCard.ready{background:#232720;border-color:var(--accent,#fff);box-shadow:none}
+  body[data-ui-style="material"] .questBar{background:#34373d}
+  body[data-ui-style="material"] .questBar i{background:var(--accent,#fff)}
+  body[data-ui-style="material"] .questClaim{background:var(--accent,#fff);color:#101216;border-radius:999px}
+  body[data-ui-style="material"] .qTier{background:#2d3036;color:#c4c7cd}
+  body[data-ui-style="material"] .moreBtn{background:#1e2126;border:1px solid #3f424a;color:var(--accent,#fff);border-radius:999px}
+  body[data-ui-style="material"] .moreBtn.moreDone{border-color:rgba(74,222,128,.42);color:#86efac}
+  body[data-ui-style="material"] .doneHead{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.42);border-radius:14px}
+  body[data-ui-style="material"] .achievement{background:#1e2126;border:1px solid #3a3d45;border-radius:18px;box-shadow:none}
+  body[data-ui-style="material"] .achievement .aico{background:#262a30;border-color:#3f424a}
+  body[data-ui-style="material"] .achievement.done{background:#23272c}
+  body[data-ui-style="material"] .achievement.locked{opacity:.76}
+  body[data-ui-style="material"] .achievement.secret{background:#1a1c20;border-style:dashed;opacity:.68}
+  body[data-ui-style="material"] .achievement.r-legendary{background:#2a2517;border-color:rgba(255,210,63,.65);box-shadow:none}
+  body[data-ui-style="material"] .achievement.r-legendary .aico{background:rgba(255,210,63,.16);border-color:rgba(255,210,63,.5)}
+  body[data-ui-style="material"] .achBar{background:#34373d}
+  body[data-ui-style="material"] .timeWarn{background:#3a1d1d;border:1px solid #8c3a3a;color:#ffb4ab;border-radius:14px}
+
+  /* Тосты */
+  body[data-ui-style="material"] .toast{background:#262a30;border:1px solid #44474e;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.45);color:#e6e1e5}
+  body[data-ui-style="material"] .toast .ic{background:#32363d;border-color:#464a52;box-shadow:none}
+  body[data-ui-style="material"] .toast .tx small{color:var(--accent,#fff)}
+  body[data-ui-style="material"] .toast.r-legendary{border-color:#ffd23f;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  body[data-ui-style="material"] .toast.r-legendary .tx small{color:#ffd23f}
+  body[data-ui-style="material"] .toast.r-epic .tx small{color:#c084fc}
+  body[data-ui-style="material"] .toast.r-rare .tx small{color:#38bdf8}
+  body[data-ui-style="material"] .toast.r-uncommon .tx small{color:#4ade80}
+  body[data-ui-style="material"] .toast.r-guard{border-color:#ff8b8b;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  body[data-ui-style="material"] .toast.r-guard .tx small{color:#ff9b9b}
+
+  /* M3 Navigation Bar */
+  body[data-ui-style="material"] #bottomNav{
+    left:0;right:0;bottom:0;width:auto;transform:none;
+    height:calc(70px + env(safe-area-inset-bottom));
+    padding:6px 8px calc(8px + env(safe-area-inset-bottom));
+    background:#1b1e23;border:none;border-top:1px solid #34373d;
+    border-radius:22px 22px 0 0;box-shadow:none;
+    gap:2px;
+  }
+  body[data-ui-style="material"] .navbtn{
+    border-radius:999px;color:#9aa0a6;gap:2px;font-weight:600;
+    background:transparent;border-color:transparent;box-shadow:none;
+  }
+  body[data-ui-style="material"] .navbtn .ico{font-size:20px;line-height:1}
+  body[data-ui-style="material"] .navbtn .lbl{font-size:11px;letter-spacing:.1px}
+  body[data-ui-style="material"] .navbtn.active{background:transparent;border-color:transparent;color:#e6e1e5;box-shadow:none}
+  body[data-ui-style="material"] .navbtn.active .lbl{color:#e6e1e5;font-weight:700}
+  body[data-ui-style="material"] .navbtn .dot{background:var(--accent,#fff);box-shadow:none;top:8px;right:calc(50% - 16px)}
+  body[data-ui-style="material"] #navInd{
+    border-radius:999px;background:var(--accent-soft,rgba(255,255,255,.22));
+    border:1px solid var(--accent,rgba(255,255,255,.4));box-shadow:none;
+    transform:translateY(-8px) scale(.66,.5);
+    transition:left .28s cubic-bezier(.2,0,0,1),top .28s cubic-bezier(.2,0,0,1),width .28s cubic-bezier(.2,0,0,1),height .28s cubic-bezier(.2,0,0,1);
+  }
+  @media(min-width:700px){
+    body[data-ui-style="material"] #bottomNav{
+      left:50%;right:auto;bottom:12px;width:440px;transform:translateX(-50%);
+      height:68px;padding:6px 8px;border:1px solid #34373d;border-radius:28px;
+      box-shadow:0 4px 14px rgba(0,0,0,.35);
+    }
+    body[data-ui-style="material"] #shop{border-radius:28px 28px 0 0}
+  }
+  @media(max-height:560px){
+    body[data-ui-style="material"] #bottomNav{height:calc(58px + env(safe-area-inset-bottom));padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+    body[data-ui-style="material"] #navInd{transform:translateY(-5px) scale(.66,.5)}
+  }
+
+  /* ============================================================
+     Плавность и визуальная отзывчивость (GPU: transform / opacity)
+     ============================================================ */
+  :root{--spring:cubic-bezier(0.22,1,0.36,1)}
+  button:active{transform:scale(.95);filter:brightness(1.12)}
+  #shop{transition:transform .44s var(--spring)}
+  #overlay{transition:opacity .34s var(--spring),transform .34s var(--spring)}
+  #overlay.hide{transform:translateY(-12px) scale(.96)}
+  .tab,.buy,.fbtn,.questClaim,.moreBtn,.soundToggle,.shopbtn,.uiStyleOpt,.x,.navbtn{
+    transition:transform .2s var(--spring),background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease;
+  }
+  .tab:active,.buy:active,.fbtn:active,.questClaim:active,.moreBtn:active,.soundToggle:active,.shopbtn:active,.uiStyleOpt:active,.x:active,.navbtn:active{transform:scale(.95)}
+  .toast{transition:transform .44s var(--spring),opacity .3s ease}
+  #navInd{transition:left .36s var(--spring),top .36s var(--spring),width .36s var(--spring),height .36s var(--spring)}
+  body[data-ui-style="material"] button{transition:transform .2s var(--spring),background-color .15s ease,border-color .15s ease,color .15s ease}
+  body[data-ui-style="material"] #navInd{transition:left .36s var(--spring),top .36s var(--spring),width .36s var(--spring),height .36s var(--spring)}
+
+  /* Мягкое каскадное появление первых видимых карточек */
+  @keyframes cardIn{from{opacity:0;transform:translate3d(0,14px,0) scale(.97)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+  .card.stagger,.questCard.stagger,.achievement.stagger,.mapCard.stagger,.mapStatsCard.stagger{
+    animation:cardIn .42s var(--spring) both;
+    animation-delay:calc(var(--i,0) * 28ms);
+    will-change:transform,opacity;
+  }
+
+  /* Плавное появление экрана поражения (Game Over) без резкого рывка */
+  @keyframes goIn{from{opacity:0;transform:translate3d(0,16px,0) scale(.96)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+  #overlay.gameover .s,#overlay.gameover .r,#overlay.gameover .ovStats,#overlay.gameover .play,#overlay.gameover .ovCap,#overlay.gameover .ovrow{
+    animation:goIn .5s var(--spring) both;
+  }
+  #overlay.gameover .s{animation-delay:0ms}
+  #overlay.gameover .r{animation-delay:50ms}
+  #overlay.gameover .ovStats{animation-delay:90ms}
+  #overlay.gameover .play{animation-delay:160ms}
+  #overlay.gameover .ovCap{animation-delay:200ms}
+  #overlay.gameover .ovrow{animation-delay:230ms}
+  #overlay.gameover .ovStats div{animation-name:ovStatIn;animation-duration:.44s;animation-timing-function:var(--spring);animation-fill-mode:both}
+  #overlay.gameover .ovStats b{font-variant-numeric:tabular-nums}
+
+  /* lowFX: сложные эффекты и каскады отключены, остаются лёгкие базовые переходы */
+  html.low-fx .stagger,
+  html.low-fx .card.stagger,html.low-fx .questCard.stagger,html.low-fx .achievement.stagger,
+  html.low-fx .mapCard.stagger,html.low-fx .mapStatsCard.stagger{animation:none!important}
+  html.low-fx #overlay.gameover .s,html.low-fx #overlay.gameover .r,html.low-fx #overlay.gameover .ovStats,
+  html.low-fx #overlay.gameover .ovStats div,html.low-fx #overlay.gameover .play,
+  html.low-fx #overlay.gameover .ovCap,html.low-fx #overlay.gameover .ovrow{animation:none!important}
+
+  /* ============================================================
+     Плавный скролл магазина (121 предмет): без blur на карточках
+     ============================================================ */
+  #list{transform:translateZ(0);will-change:scroll-position;contain:layout style paint}
+  .card{
+    background:rgba(255,255,255,.06);
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+    content-visibility:auto;
+    contain-intrinsic-size:110px;
+  }
+  body[data-ui-style="material"] .card{background:#1e2126}
+  body[data-ui-style="material"] .card.eq{background:#22262c}
+  .pv .pvImg{width:46px;height:28px;display:block;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none}
+  .pv{content-visibility:visible}
