@@ -59,6 +59,42 @@ function drawWalls(){
 
 // ---------- следы ----------
 const rnd = (a, b) => a + Math.random() * (b - a);
+const TRAIL_FX = {
+  hearts:    { shape: 'heart',    colors: ['#ff4d6d','#ff7aa2','#ff2d55'], chance: .55, life: 46, s: [3.5,6], vx: [-.25,.25], vy: [-.9,-.35], glow: true },
+  snow:      { shape: 'snow',     colors: ['#ffffff','#d6f1ff','#bfe6ff'], chance: .6, life: 44, s: [3,5.5], vx: [-.3,.3], vy: [-.15,.25], rot: true },
+  leaves:    { shape: 'leaf',     colors: ['#f59e0b','#f97316','#dc2626','#eab308'], chance: .55, life: 48, s: [3.5,6], vx: [-.35,.35], vy: [.2,.7], rot: true },
+  confetti:  { shape: 'square',   colors: ['#ff4d6d','#ffd23f','#4cc9f0','#a3e635','#c084fc','#fb923c'], count: 2, chance: .6, life: 36, s: [2,4], vx: [-.6,.6], vy: [-.6,.2], rot: true },
+  diamonds:  { shape: 'diamond',  colors: ['#7dd3fc','#e0f2fe','#38bdf8','#ffffff'], chance: .5, life: 42, s: [3,5.5], vx: [-.2,.2], vy: [-.4,.1], rot: true, glow: true },
+  notes:     { shape: 'note',     colors: ['#ffffff','#fde68a','#c4b5fd','#f9a8d4'], chance: .45, life: 46, s: [4,6.5], vx: [-.2,.2], vy: [-.6,-.25] },
+  petals:    { shape: 'petal',    colors: ['#ffb7d5','#ff8fbf','#ffd6e7','#ffffff'], chance: .55, life: 44, s: [3,5.5], vx: [-.35,.35], vy: [-.25,.4], rot: true },
+  clover:    { shape: 'clover',   colors: ['#4ade80','#22c55e','#86efac','#16a34a'], chance: .45, life: 44, s: [3.5,6], vx: [-.25,.25], vy: [-.3,.1], rot: true },
+  rainbow:   { shape: 'dot',      colors: ['#ff4d6d','#fb923c','#facc15','#4ade80','#38bdf8','#a78bfa'], count: 2, chance: .65, life: 34, s: [2,4], vx: [-.2,.2], vy: [-.25,.05], glow: true },
+  embers:    { shape: 'dot',      colors: ['#ffb347','#ff7b00','#ffd27a'], count: 2, chance: .7, life: 32, s: [1.5,3.2], vx: [-.35,.35], vy: [-.8,-.2], glow: true },
+  sparkles:  { shape: 'sparkle',  colors: ['#ffffff','#fef3c7','#bae6fd'], chance: .45, life: 40, s: [3,5.5], vx: [-.15,.15], vy: [-.3,.05], rot: true, glow: true },
+  neon:      { shape: 'ring',     colors: ['#22d3ee','#4cc9f0','#67e8f9'], chance: .55, life: 36, s: [2,4.5], vx: [-.15,.15], vy: [-.3,.1], grow: true, glow: true },
+  wave:      { shape: 'ring',     colors: ['#38bdf8','#60a5fa','#0ea5e9','#bae6fd'], chance: .5, life: 48, s: [2,5], vx: [-.15,.15], vy: [-.8,-.3], grow: true },
+  love:      { shape: 'heart',    colors: ['#ff8fab','#ffb3c6','#ff5c8a'], chance: .5, life: 46, s: [3,5.5], vx: [-.2,.2], vy: [-.8,-.3], glow: true },
+  lightning: { shape: 'bolt',     colors: ['#fde047','#facc15','#ffffff'], chance: .4, life: 24, s: [4,7], vx: [-.3,.3], vy: [-.3,.1], rot: true, glow: true },
+  moon:      { shape: 'crescent', colors: ['#fef3c7','#fde68a','#ffffff'], chance: .45, life: 46, s: [3.5,6], vx: [-.2,.2], vy: [-.45,-.1], rot: true, glow: true },
+  honeycomb: { shape: 'hex',      colors: ['#fbbf24','#f59e0b','#fde68a'], chance: .5, life: 40, s: [3,5.5], vx: [-.2,.2], vy: [-.35,.1], rot: true },
+  pixels:    { shape: 'plus',     colors: ['#4ade80','#22d3ee','#f472b6','#facc15'], chance: .5, life: 34, s: [3,5], vx: [-.2,.2], vy: [-.25,.1] },
+  shards:    { shape: 'tri',      colors: ['#f87171','#fb923c','#fbbf24','#e5e7eb'], chance: .55, life: 36, s: [3,5.5], vx: [-.35,.35], vy: [-.3,.2], rot: true },
+  clouds:    { shape: 'cloud',    colors: ['#ffffff','#e2e8f0','#cbd5e1'], chance: .28, life: 52, s: [4.5,7.5], vx: [-.12,.12], vy: [-.25,-.05], spread: 1.4 },
+  bluefire:  { shape: 'fire',     colors: ['#3b82f6','#38bdf8','#60a5fa'], count: 2, life: 26, s: [2.5,5], vx: [-.3,.3], vy: [-1.2,-.5], glow: true },
+  toxic:     { shape: 'ring',     colors: ['#a3e635','#84cc16','#bef264'], chance: .5, life: 42, s: [2,4.5], vx: [-.2,.2], vy: [-.5,-.15], grow: true, glow: true },
+  magic:     { shape: 'sparkle',  colors: ['#c084fc','#a78bfa','#e9d5ff','#f0abfc'], chance: .55, life: 40, s: [3,6], vx: [-.25,.25], vy: [-.5,-.1], rot: true, glow: true },
+  golddust:  { shape: 'dot',      colors: ['#ffd700','#fde68a','#f59e0b'], chance: .7, life: 38, s: [1.5,3.5], vx: [-.18,.18], vy: [-.35,.05], glow: true },
+  sakura:    { shape: 'petal',    colors: ['#ffc4dd','#ff9ec4','#ffe4f0','#ff7fb2'], count: 2, chance: .45, life: 48, s: [3,6], vx: [-.5,.5], vy: [-.3,.3], rot: true, glow: true },
+  frost:     { shape: 'snow',     colors: ['#bae6fd','#7dd3fc','#e0f2fe','#38bdf8'], chance: .65, life: 46, s: [3,6], vx: [-.3,.3], vy: [-.2,.2], rot: true, glow: true },
+  void:      { shape: 'ring',     colors: ['#4c1d95','#7c3aed','#a855f7','#1e1b4b'], chance: .5, life: 46, s: [3,5.5], vx: [-.15,.15], vy: [-.3,.05], grow: true, glow: true },
+  coral:     { shape: 'dot',      colors: ['#fb7185','#fdba74','#f9a8d4','#fda4af'], chance: .6, life: 40, s: [2.5,5], vx: [-.25,.25], vy: [-.4,-.05], glow: true },
+  aurora:    { shape: 'sparkle',  colors: ['#34d399','#22d3ee','#a78bfa','#6ee7b7','#818cf8'], count: 2, chance: .5, life: 50, s: [3,6.5], vx: [-.3,.3], vy: [-.4,-.05], rot: true, glow: true },
+  chrono:    { shape: 'hex',      colors: ['#e5e7eb','#94a3b8','#fef3c7','#fbbf24'], chance: .5, life: 44, s: [3,5.5], vx: [-.15,.15], vy: [-.25,.05], rot: true, glow: true },
+  phoenix:   { shape: 'leaf',     colors: ['#f97316','#ef4444','#fbbf24','#fde68a'], count: 2, chance: .55, life: 42, s: [3.5,6.5], vx: [-.35,.35], vy: [-1.0,-.25], rot: true, glow: true },
+  dragon:    { shape: 'tri',      colors: ['#34d399','#10b981','#fbbf24','#6ee7b7'], count: 2, chance: .55, life: 40, s: [3,6], vx: [-.3,.3], vy: [-.5,.1], rot: true, glow: true },
+  galaxy:    { shape: 'sparkle',  colors: ['#93c5fd','#c4b5fd','#f0abfc','#ffffff','#38bdf8'], count: 2, chance: .55, life: 50, s: [3,6.5], vx: [-.35,.35], vy: [-.5,-.05], rot: true, glow: true },
+  royal:     { shape: 'diamond',  colors: ['#ffd700','#ef4444','#fef08a','#ffffff'], count: 2, chance: .6, life: 44, s: [3,6], vx: [-.3,.3], vy: [-.6,-.1], rot: true, glow: true }
+};
 function emitTrail(){
   const k = save.eq.trail;
   if (k === 'none' || !tailPx || state !== 'play') return;
@@ -73,9 +109,122 @@ function emitTrail(){
     if (Math.random() < .4) trail.push({ k, x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-.2, .2), vy: rnd(-.3, .1), life: 40, max: 40, s: rnd(3, 6), rot: rnd(0, 3) });
   } else if (k === 'fire'){
     for (let i = 0; i < 2; i++) trail.push({ k, x: x + rnd(-r, r), y: y + rnd(-r, r), vx: rnd(-.3, .3), vy: -rnd(.5, 1.2), life: 26, max: 26, s: rnd(2.5, 5) });
+  } else {
+    const fx = TRAIL_FX[k];
+    if (!fx) return;
+    const n = fx.count || 1;
+    for (let i = 0; i < n; i++){
+      if (fx.chance && Math.random() > fx.chance) continue;
+      const sm = fx.s || [2, 4];
+      const col = Array.isArray(fx.colors) ? fx.colors[(Math.random() * fx.colors.length) | 0] : (fx.color || '#ffffff');
+      const sp = fx.spread || 1;
+      trail.push({ k, fx, col, x: x + rnd(-r * sp, r * sp), y: y + rnd(-r * sp, r * sp),
+        vx: fx.vx ? rnd(fx.vx[0], fx.vx[1]) : 0, vy: fx.vy ? rnd(fx.vy[0], fx.vy[1]) : 0,
+        life: fx.life || 36, max: fx.life || 36, s: rnd(sm[0], sm[1]), rot: rnd(0, TAU) });
+    }
   }
   const trailCap = lowFX ? 90 : 260;
   if (trail.length > trailCap) trail.splice(0, trail.length - trailCap);
+}
+function drawTrailShape(shape, x, y, s, rot, a){
+  if (shape === 'dot'){ ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); ctx.fill(); return; }
+  if (shape === 'ring'){ ctx.lineWidth = Math.max(1, s * .32); ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); ctx.stroke(); return; }
+  if (shape === 'heart'){
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * .9);
+    ctx.bezierCurveTo(x - s * 1.6, y - s * .2, x - s * .9, y - s * 1.2, x, y - s * .35);
+    ctx.bezierCurveTo(x + s * .9, y - s * 1.2, x + s * 1.6, y - s * .2, x, y + s * .9);
+    ctx.fill(); return;
+  }
+  if (shape === 'snow'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.lineWidth = Math.max(1, s * .3); ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++){
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath(); ctx.moveTo(-s, 0); ctx.lineTo(s, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(s * .45, 0); ctx.lineTo(s * .78, -s * .34); ctx.moveTo(s * .45, 0); ctx.lineTo(s * .78, s * .34);
+      ctx.moveTo(-s * .45, 0); ctx.lineTo(-s * .78, -s * .34); ctx.moveTo(-s * .45, 0); ctx.lineTo(-s * .78, s * .34);
+      ctx.stroke();
+    }
+    ctx.restore(); return;
+  }
+  if (shape === 'leaf' || shape === 'petal'){
+    ctx.beginPath(); ctx.ellipse(x, y, s * 1.35, s * .62, rot || 0, 0, TAU); ctx.fill(); return;
+  }
+  if (shape === 'square'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.fillRect(-s * .7, -s * .35, s * 1.4, s * .7);
+    ctx.restore(); return;
+  }
+  if (shape === 'diamond'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate((rot || 0) + Math.PI / 4);
+    ctx.fillRect(-s * .62, -s * .62, s * 1.24, s * 1.24);
+    ctx.restore(); return;
+  }
+  if (shape === 'note'){
+    ctx.beginPath(); ctx.arc(x - s * .22, y + s * .38, s * .42, 0, TAU); ctx.fill();
+    ctx.lineWidth = Math.max(1, s * .26); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + s * .17, y + s * .33); ctx.lineTo(x + s * .17, y - s * 1.05);
+    ctx.quadraticCurveTo(x + s * .95, y - s * .95, x + s * .85, y - s * .35); ctx.stroke(); return;
+  }
+  if (shape === 'clover'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    for (const [ox, oy] of [[-.42, -.42], [.42, -.42], [-.42, .42], [.42, .42]]){
+      ctx.beginPath(); ctx.arc(ox * s, oy * s, s * .44, 0, TAU); ctx.fill();
+    }
+    ctx.lineWidth = Math.max(1, s * .28); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * .2, s * .7, s * .1, s * 1.25); ctx.stroke();
+    ctx.restore(); return;
+  }
+  if (shape === 'sparkle'){
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++){ const ang = (rot || 0) + i * Math.PI / 4, rr = i % 2 ? s * .26 : s; ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); }
+    ctx.closePath(); ctx.fill(); return;
+  }
+  if (shape === 'bolt'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate((rot || 0) * .3);
+    ctx.beginPath();
+    ctx.moveTo(s * .35, -s * 1.2); ctx.lineTo(-s * .55, s * .05); ctx.lineTo(0, s * .05);
+    ctx.lineTo(-s * .35, s * 1.2); ctx.lineTo(s * .55, -s * .1); ctx.lineTo(0, -s * .1); ctx.closePath(); ctx.fill();
+    ctx.restore(); return;
+  }
+  if (shape === 'crescent'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate((rot || 0) * .25);
+    ctx.beginPath();
+    ctx.arc(0, 0, s, Math.PI * .35, Math.PI * 1.65, false);
+    ctx.arc(s * .55, 0, s * .8, Math.PI * 1.35, Math.PI * .65, true);
+    ctx.closePath(); ctx.fill();
+    ctx.restore(); return;
+  }
+  if (shape === 'hex'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++){ const ang = i * Math.PI / 3; ctx.lineTo(Math.cos(ang) * s, Math.sin(ang) * s); }
+    ctx.closePath(); ctx.fill();
+    ctx.restore(); return;
+  }
+  if (shape === 'plus'){
+    ctx.fillRect(x - s * .26, y - s, s * .52, s * 2);
+    ctx.fillRect(x - s, y - s * .26, s * 2, s * .52); return;
+  }
+  if (shape === 'tri'){
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+    ctx.beginPath(); ctx.moveTo(0, -s * 1.1); ctx.lineTo(s, s * .8); ctx.lineTo(-s, s * .8); ctx.closePath(); ctx.fill();
+    ctx.restore(); return;
+  }
+  if (shape === 'cloud'){
+    ctx.beginPath(); ctx.arc(x - s * .55, y + s * .1, s * .55, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y - s * .2, s * .72, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + s * .58, y + s * .12, s * .5, 0, TAU); ctx.fill();
+    ctx.fillRect(x - s * .55, y + s * .1, s * 1.15, s * .5); return;
+  }
+  if (shape === 'fire'){
+    if (!lowFX) ctx.globalCompositeOperation = 'lighter';
+    ctx.beginPath(); ctx.arc(x, y, s * (.45 + a * .55) + 1, 0, TAU); ctx.fill();
+    if (!lowFX) ctx.globalCompositeOperation = 'source-over';
+    return;
+  }
+  ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); ctx.fill();
 }
 function drawTrail(){
   for (const p of trail){
@@ -91,6 +240,15 @@ function drawTrail(){
       if (!lowFX) ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = `hsla(${10 + 40 * a},100%,52%,${a * .75})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.s * a + 1, 0, TAU); ctx.fill();
       if (!lowFX) ctx.globalCompositeOperation = 'source-over';
+    } else if (p.fx){
+      const fx = p.fx, col = p.col || '#ffffff';
+      if (fx.glow && !lowFX) drawGlow(p.x, p.y, p.s * 2.6, col, a * .45);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.fillStyle = col; ctx.strokeStyle = col;
+      const sz = p.s * (fx.grow ? (1 + (1 - a) * .9) : (.6 + .4 * a));
+      drawTrailShape(fx.shape, p.x, p.y, sz, p.rot || 0, a);
+      ctx.restore();
     }
   }
 }
@@ -530,7 +688,7 @@ function drawSnake(e){
     }
   }
   if (headMult > 1.05 && !lowFX){
-    const rad = headMult >= 1.9 ? cell * 2 : headMult >= 1.5 ? cell * Math.SQRT2 : cell;
+    const rad = headMult >= 2.55 ? cell * 2.8 : headMult >= 2.25 ? cell * 2.4 : headMult >= 1.9 ? cell * 2 : headMult >= 1.5 ? cell * Math.SQRT2 : cell;
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,.34)';
     ctx.lineWidth = 1;
@@ -600,7 +758,7 @@ function renderFrame(e, dt){
   for (let i = parts.length - 1; i >= 0; i--){ const p = parts[i]; p.x += p.vx * k; p.y += p.vy * k; p.vx *= Math.pow(0.95, k); p.vy *= Math.pow(0.95, k); p.life -= k; if (p.life <= 0) parts.splice(i, 1); }
   for (let i = rings.length - 1; i >= 0; i--){ rings[i].life -= k; if (rings[i].life <= 0) rings.splice(i, 1); }
   for (let i = texts.length - 1; i >= 0; i--){ texts[i].y -= .45 * k; texts[i].life -= k; if (texts[i].life <= 0) texts.splice(i, 1); }
-  for (let i = trail.length - 1; i >= 0; i--){ const p = trail[i]; p.x += p.vx * k; p.y += p.vy * k; if (p.k === 'stars') p.rot += .08 * k; p.life -= k; if (p.life <= 0) trail.splice(i, 1); }
+  for (let i = trail.length - 1; i >= 0; i--){ const p = trail[i]; p.x += p.vx * k; p.y += p.vy * k; if (p.k === 'stars' || (p.fx && p.fx.rot)) p.rot += .08 * k; p.life -= k; if (p.life <= 0) trail.splice(i, 1); }
 
   ctx.clearRect(0, 0, w, h);
   if (snake){

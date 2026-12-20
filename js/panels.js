@@ -4,6 +4,7 @@
 const shopEl = $('shop'), listEl = $('list'), tabsEl = $('tabs'), shopCoins = $('shopCoins');
 const TABS = [['trail', 'Следы'], ['skin', 'Скины'], ['size', 'Размер'], ['upg', 'Улучшения']];
 let shopOpen = false, tab = 'trail', goalTab = 'quests';
+const goalsState = { taskFilter: 'active', questFilter: 'active', achRarity: 'all', taskShown: 10, questShown: 24, achShown: 40, taskDoneShown: 10, questDoneShown: 10 };
 const PAGES = ['maps', 'shop', 'game', 'goals', 'profile'];
 
 function ensureBackGuard(){
@@ -39,7 +40,9 @@ document.addEventListener('pointerup',e=>{
       const i=TABS.findIndex(t=>t[0]===tab); const ni=Math.max(0,Math.min(TABS.length-1,i+dir));
       if(ni!==i){ tab=TABS[ni][0]; save.ui = save.ui || {}; save.ui.tab = tab; persist(); renderShop(); }
     } else if(panelPage==='goals'){
-      const next = dx < 0 ? 'ach' : 'quests';
+      const order = ['quests', 'campaign', 'ach'];
+      const i = order.indexOf(goalTab);
+      const next = order[Math.max(0, Math.min(order.length - 1, i + (dx < 0 ? 1 : -1)))];
       if (goalTab !== next){ goalTab = next; renderGoals(); }
     } else {
       const i=PAGES.indexOf(panelPage); const ni=Math.max(0,Math.min(PAGES.length-1,i+dir));
@@ -149,21 +152,148 @@ function renderShop(){
 }
 
 function questProgress(q){
-  if(q.kind==='score') return Math.min(q.goal, save.stats.bestRunScore || score);
-  if(q.kind==='food') return Math.min(q.goal, save.stats.food || 0);
-  if(q.kind==='bonuses') return Math.min(q.goal, save.stats.bonuses || 0);
-  if(q.kind==='games') return Math.min(q.goal, save.stats.games || 0);
-  if(q.kind==='coins') return Math.min(q.goal, Math.floor(save.coins || 0));
-  if(q.kind==='gold') return Math.min(q.goal, save.stats.gold || 0);
-  if(q.kind==='pollen') return Math.min(q.goal, save.stats.pollen || 0);
-  if(q.kind==='portal') return Math.min(q.goal, save.stats.portals || 0);
-  if(q.kind==='time') return Math.min(q.goal, Math.max(Math.floor((runTime||0)/1000), save.stats.bestTime||0));
-  if(q.kind==='shrink') return Math.min(q.goal, save.stats.shrink||0);
-  if(q.kind==='debuff') return Math.min(q.goal, save.stats.debuffs||0);
-  if(q.kind==='combo') return Math.min(q.goal, save.stats.bestCombo||0);
-  if(q.kind==='totaltime') return Math.min(q.goal, Math.floor((save.stats.time||0)/1000));
-  if(q.kind==='clean') return Math.min(q.goal, save.stats.cleanRuns||0);
-  return 0;
+  return Math.min(q.goal, goalValue(q.kind));
+}
+function findQuest(id){
+  return QUESTS.find(x => x.id === id) || QUESTS_BIG.find(x => x.id === id);
+}
+function sortedQuestList(list, filter, dailyOrdered){
+  const done = q => !!save.quests[q.id];
+  const ready = q => !done(q) && questProgress(q) >= q.goal;
+  let arr = list.slice();
+  if (filter === 'active') arr = arr.filter(q => !done(q));
+  else if (filter === 'done') arr = arr.filter(done);
+  else if (filter === 'ready') arr = arr.filter(ready);
+  if (dailyOrdered){
+    const d = getDailyTaskOrder();
+    arr.sort((a, b) => (d.idx.get(a.id) ?? 0) - (d.idx.get(b.id) ?? 0));
+    return fixAdjacentTasks(arr);
+  }
+  arr.sort((a, b) => {
+    const da = done(a), db = done(b), ra = ready(a), rb = ready(b);
+    if (da !== db) return da ? 1 : -1;
+    if (ra !== rb) return ra ? -1 : 1;
+    const pa = questProgress(a) / (a.goal || 1), pb = questProgress(b) / (b.goal || 1);
+    if (pb !== pa) return pb - pa;
+    return (a.goal || 0) - (b.goal || 0);
+  });
+  return arr;
+}
+function questCardHTML(q, done){
+  const progress = questProgress(q);
+  const pct = done ? 100 : Math.min(100, progress / q.goal * 100);
+  const ready = !done && progress >= q.goal;
+  const tier = q.tier ? `<em class="qTier">Ранг ${ROMAN[q.tier - 1] || q.tier}</em>` : '';
+  return `<div class="questCard ${ready ? 'ready' : ''} ${done ? 'done' : ''}">
+    <div class="questTop"><span>${escapeHTML(q.title)}${tier}</span><span class="qReward">+${q.reward} ${ICONS.coin}</span></div>
+    <div class="questDesc">${escapeHTML(q.desc)}</div>
+    <div class="questBar"><i style="width:${pct}%"></i></div>
+    <div class="questDesc questNums">${done ? '✓ Выполнено · награда получена' : progress + ' / ' + q.goal}</div>
+    ${ready ? `<button class="questClaim" data-claim-quest="${q.id}">Забрать награду</button>` : ''}
+  </div>`;
+}
+function renderQuestTab(kind, list, allDone){
+  const isQuest = kind === 'quest';
+  const filter = isQuest ? goalsState.questFilter : goalsState.taskFilter;
+  const shownKey = isQuest ? 'questShown' : 'taskShown';
+  const doneKey = isQuest ? 'questDoneShown' : 'taskDoneShown';
+  const readyCount = list.filter(q => !save.quests[q.id] && questProgress(q) >= q.goal).length;
+  const activeCount = list.length - allDone;
+  const isTask = !isQuest;
+  const arr = sortedQuestList(list, filter, isTask);
+  const shown = arr.slice(0, goalsState[shownKey]);
+  const pageStep = isTask ? 10 : 40;
+  const doneStep = isTask ? 10 : 20;
+  const label = isQuest ? 'КВЕСТЫ' : 'ЗАДАНИЯ';
+  const tag = isQuest ? 'quest' : 'task';
+  const doneList = isTask ? sortedQuestList(list, 'done', true) : list.filter(q => save.quests[q.id]);
+  const showDoneBlock = (filter === 'active' || filter === 'ready') && doneList.length > 0;
+  let html = `<div class="profileSection">${label} · ${allDone} / ${list.length}</div>`;
+  html += `<div class="goalsSummary"><span>Готово к награде: <b>${readyCount}</b></span><span>В работе: <b>${activeCount}</b></span></div>`;
+  if (isTask) html += `<div class="hint dailyHint">Задания сбрасываются и перемешиваются каждый день. Сегодня: ${escapeHTML(save.tasksDay || localDayKey())}</div>`;
+  html += `<div class="filterRow">${[['active','Активные',activeCount],['ready','Готовы',readyCount],['done','Выполнены',allDone],['all','Все',list.length]].map(([id, lbl, cnt]) =>
+    `<button class="fbtn ${filter === id ? 'on' : ''}" data-goal-filter="${tag}:${id}">${lbl} <i>${cnt}</i></button>`).join('')}</div>`;
+  if (showDoneBlock){
+    const dShown = doneList.slice(0, goalsState[doneKey]);
+    html += `<div class="doneHead"><span>ВЫПОЛНЕННЫЕ</span><b>${doneList.length}</b></div>`;
+    html += `<div class="doneBlock">${dShown.map(q => questCardHTML(q, true)).join('')}</div>`;
+    if (doneList.length > dShown.length){
+      const rest = doneList.length - dShown.length;
+      html += `<button class="moreBtn moreDone" data-goals-more="${tag}Done">Показать ещё ${Math.min(doneStep, rest)} · осталось ${rest}</button>`;
+    }
+    if (arr.length){
+      html += `<div class="rarHead" style="--rc:var(--accent,#fff)">${filter === 'ready' ? 'ГОТОВЫ К НАГРАДЕ' : 'АКТИВНЫЕ'} · ${arr.length}</div>`;
+    }
+  }
+  if (!arr.length){
+    if (!showDoneBlock){
+      html += `<div class="questCard"><div class="questTop"><span>${filter === 'done' ? 'Пока нет полученных наград' : 'Здесь пока пусто'}</span><span>${ICONS.goals}</span></div><div class="questDesc">${filter === 'done' ? 'Выполни и забери награду за первое задание — оно появится здесь.' : 'Смени фильтр, чтобы увидеть другие задания.'}</div></div>`;
+    } else if (filter === 'active'){
+      html += `<div class="hint">Активных заданий не осталось — все выполнены!</div>`;
+    } else {
+      html += `<div class="hint">Сейчас нет заданий, готовых к награде.</div>`;
+    }
+    return html;
+  }
+  html += shown.map(q => questCardHTML(q, !!save.quests[q.id])).join('');
+  if (arr.length > shown.length){
+    const rest = arr.length - shown.length;
+    html += `<button class="moreBtn" data-goals-more="${tag}">Показать ещё ${Math.min(pageStep, rest)} · осталось ${rest}</button>`;
+  }
+  return html;
+}
+function renderAchTab(){
+  const total = ACHIEVEMENTS.length;
+  const doneTotal = ACHIEVEMENTS.filter(a => save.achievements[a.id]).length;
+  const rarCounts = {};
+  for (const r of RARITY_ORDER) rarCounts[r] = { total: 0, done: 0 };
+  for (const a of ACHIEVEMENTS){
+    const r = rarCounts[a.rarity];
+    if (!r) continue;
+    r.total++;
+    if (save.achievements[a.id]) r.done++;
+  }
+  const leg = rarCounts.legendary;
+  let html = `<div class="profileSection">ДОСТИЖЕНИЯ · ${doneTotal} / ${total}</div>`;
+  html += `<div class="goalsSummary"><span>Легендарные: <b>${leg.done} / ${leg.total}</b></span><span>Награда за легендарные: монеты</span></div>`;
+  html += `<div class="hint" style="margin-top:0">Сортировка по редкости — от легендарных к обычным. За каждое легендарное достижение начисляются монеты.</div>`;
+  html += `<div class="filterRow">${[['all', 'Все', doneTotal, total], ...RARITY_ORDER.map(r => [r, RARITIES[r].plural, rarCounts[r].done, rarCounts[r].total])].map(([id, lbl, d, t]) =>
+    `<button class="fbtn rbtn-${id} ${goalsState.achRarity === id ? 'on' : ''}" data-goal-rarity="${id}">${lbl} <i>${d}/${t}</i></button>`).join('')}</div>`;
+  const arr = ACHIEVEMENTS_SORTED.filter(a => goalsState.achRarity === 'all' || a.rarity === goalsState.achRarity);
+  let lastRarity = null;
+  html += arr.map(a => {
+    const rar = RARITIES[a.rarity] || RARITIES.common;
+    let head = '';
+    if (a.rarity !== lastRarity){
+      lastRarity = a.rarity;
+      head = `<div class="rarHead" style="--rc:${rar.color}">${rar.plural.toUpperCase()} · ${rarCounts[a.rarity].done} / ${rarCounts[a.rarity].total}</div>`;
+    }
+    const done = !!save.achievements[a.id];
+    if (isAchSecret(a)){
+      return `${head}<div class="achievement locked r-${a.rarity} secret">
+        <span class="aico secretIco">❓</span>
+        <div class="aBody">
+          <b>???<em class="rarBadge" style="color:${rar.color};border-color:${rar.color}66;background:${rar.color}1a">${rar.name}</em></b>
+          <small>Прежде чем получить награду, выполните задание</small>
+        </div>
+        <span class="achState"></span>
+      </div>`;
+    }
+    const progress = Math.min(a.goal, achProgress(a));
+    const pct = Math.min(100, progress / (a.goal || 1) * 100);
+    const rewardHtml = a.rarity === 'legendary' && a.reward > 0 ? `<span class="legReward">+${a.reward} ${ICONS.coin}</span>` : '';
+    return `${head}<div class="achievement ${done ? 'done' : 'locked'} r-${a.rarity}">
+      <span class="aico">${a.icon || ICONS.record}</span>
+      <div class="aBody">
+        <b>${escapeHTML(a.title)}<em class="rarBadge" style="color:${rar.color};border-color:${rar.color}66;background:${rar.color}1a">${rar.name}</em></b>
+        <small>${escapeHTML(a.desc)}</small>
+        <div class="achBar"><i style="width:${pct}%;background:${rar.color}"></i></div>
+        <small class="achProg">${progress} / ${a.goal}${rewardHtml}</small>
+      </div>
+      <span class="achState">${done ? '✓' : ''}</span>
+    </div>`;
+  }).join('');
+  return html;
 }
 function renderMaps(){
   $('shop').querySelector('h2').textContent = 'Карты';
@@ -210,37 +340,54 @@ function renderGoals(){
   $('shop').querySelector('h2').textContent = 'Цели';
   tabsEl.style.display = ''; listEl.style.display = '';
   shopCoins.textContent = Math.floor(save.coins);
+  ensureDailyTasks();
   checkAchievements();
   const qDone = QUESTS.filter(q => save.quests[q.id]).length;
-  const aDone = ACHIEVEMENTS.filter(a => save.achievements[a.id]).length;
-  tabsEl.innerHTML = `<button class="tab ${goalTab==='quests'?'on':''}" data-goal="quests">Задания</button><button class="tab ${goalTab==='ach'?'on':''}" data-goal="ach">Достижения</button>`;
+  const cDone = QUESTS_BIG.filter(q => save.quests[q.id]).length;
+  tabsEl.innerHTML = `<button class="tab ${goalTab==='quests'?'on':''}" data-goal="quests">Задания</button><button class="tab ${goalTab==='campaign'?'on':''}" data-goal="campaign">Квесты</button><button class="tab ${goalTab==='ach'?'on':''}" data-goal="ach">Достижения</button>`;
   let html = '';
-  if (goalTab === 'ach'){
-    const active = ACHIEVEMENTS.filter(a => !save.achievements[a.id]).slice(0, 3);
-    html += `<div class="profileSection">ДОСТИЖЕНИЯ · ${aDone} / ${ACHIEVEMENTS.length}</div>`;
-    html += active.length
-      ? active.map(a => `<div class="achievement locked"><span class="aico">${a.icon}</span><div><b>${a.title}</b><small>${a.desc}</small></div></div>`).join('') + `<div class="hint">Показаны 3 ближайших достижения — выполни одно, и появится следующее.</div>`
-      : `<div class="achievement"><span class="aico">${ICONS.record}</span><div><b>Все достижения выполнены!</b><small>Получено ${aDone} из ${ACHIEVEMENTS.length}</small></div></div>`;
-  } else {
-    const active = QUESTS.filter(q => !save.quests[q.id]).slice(0, 3);
-    html += `<div class="profileSection">ЗАДАНИЯ · ${qDone} / ${QUESTS.length}</div>`;
-    if (active.length){
-      html += active.map(q=>{
-        const progress=questProgress(q), pct=Math.min(100,progress/q.goal*100);
-        return `<div class="questCard"><div class="questTop"><span>${q.title}</span><span>+${q.reward} ${ICONS.coin}</span></div><div class="questDesc">${q.desc}</div><div class="questBar"><i style="width:${pct}%"></i></div><div class="questDesc">${progress+' / '+q.goal}</div>${progress>=q.goal?`<button class="questClaim" data-claim-quest="${q.id}">Забрать награду</button>`:''}</div>`;
-      }).join('');
-      html += `<div class="hint">Показаны 3 текущих задания — после получения награды появляется следующее.</div>`;
-    } else {
-      html += `<div class="questCard"><div class="questTop"><span>Все задания выполнены!</span><span>${ICONS.record}</span></div><div class="questDesc">Получено ${qDone} из ${QUESTS.length}</div></div>`;
-    }
-  }
+  if (goalTab === 'ach') html = renderAchTab();
+  else if (goalTab === 'campaign') html = renderQuestTab('quest', QUESTS_BIG, cDone);
+  else html = renderQuestTab('task', QUESTS, qDone);
+  if (timeRewardsBlocked()) html = `<div class="timeWarn">⚠ Обнаружено изменение времени устройства. Награды за задания и ежедневный бонус временно заблокированы — верните верное время или подключитесь к сети.</div>` + html;
   listEl.innerHTML = html;
   updateGoalBadge();
 }
 listEl.addEventListener('click', e=>{
+  const more = e.target.closest('[data-goals-more]');
+  if (more){
+    const k = more.dataset.goalsMore;
+    if (k === 'task') goalsState.taskShown += 10;
+    else if (k === 'quest') goalsState.questShown += 40;
+    else if (k === 'taskDone') goalsState.taskDoneShown += 10;
+    else if (k === 'questDone') goalsState.questDoneShown += 20;
+    clickSound();
+    renderGoals();
+    return;
+  }
+  const flt = e.target.closest('[data-goal-filter]');
+  if (flt){
+    const [type, val] = flt.dataset.goalFilter.split(':');
+    if (type === 'task'){ goalsState.taskFilter = val; goalsState.taskShown = 10; goalsState.taskDoneShown = 10; }
+    else { goalsState.questFilter = val; goalsState.questShown = 24; goalsState.questDoneShown = 10; }
+    clickSound();
+    renderGoals();
+    listEl.scrollTop = 0;
+    return;
+  }
+  const rf = e.target.closest('[data-goal-rarity]');
+  if (rf){
+    goalsState.achRarity = rf.dataset.goalRarity;
+    goalsState.achShown = 40;
+    clickSound();
+    renderGoals();
+    listEl.scrollTop = 0;
+    return;
+  }
   const claim=e.target.closest('[data-claim-quest]');
   if(claim){
-    const q=QUESTS.find(x=>x.id===claim.dataset.claimQuest);
+    if (timeRewardsBlocked()){ notifyTimeBlocked(); return; }
+    const q=findQuest(claim.dataset.claimQuest);
     if(q&&!save.quests[q.id]&&questProgress(q)>=q.goal){
       save.quests[q.id]=true;
       clickSound();
@@ -362,8 +509,8 @@ function renderProfile(){
     ${progH}
     <div class="profileSection">ЕЖЕДНЕВНЫЙ БОНУС</div>
     <div class="settingsRow" style="border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 12px;background:rgba(255,255,255,.04)">
-      <div class="settingsMeta"><b>${canClaimDaily() ? 'Бонус доступен' : 'Уже получен'}</b><small>${canClaimDaily() ? 'Забери награду за вход' : 'Возвращайся завтра'} · ${dailyStreakText()}</small></div>
-      <button class="buy" id="dailyBonus">${canClaimDaily() ? 'Забрать' : 'Завтра'}</button>
+      <div class="settingsMeta"><b>${timeRewardsBlocked() ? 'Награда заблокирована' : canClaimDaily() ? 'Бонус доступен' : 'Уже получен'}</b><small>${timeRewardsBlocked() ? 'Обнаружено изменение времени устройства' : canClaimDaily() ? 'Забери награду за вход' : 'Возвращайся завтра'} · ${dailyStreakText()}</small></div>
+      <button class="buy" id="dailyBonus">${timeRewardsBlocked() ? '—' : canClaimDaily() ? 'Забрать' : 'Завтра'}</button>
     </div>
     <div class="profileSection">НАСТРОЙКИ</div>
     <div class="settingsRow"><span>Звук</span><button class="soundToggle" id="soundToggle">${soundOn?'ВКЛ':'ВЫКЛ'}</button></div>
@@ -397,7 +544,7 @@ function renderProfile(){
   `;
   $('renameProfile').addEventListener('click',()=>{
     const name=prompt('Как тебя называть? (до 18 символов)',save.nickname);
-    if(name!==null && name.trim()){save.nickname=name.trim().slice(0,18);persist();renderProfile();}
+    if(name!==null){ const clean=name.replace(/[<>]/g,'').trim().slice(0,18); if(clean){save.nickname=clean;persist();renderProfile();} }
   });
   // смену темы вешаем один раз через делегирование, чтобы не навешивать обработчики при каждом рендере
   document.querySelectorAll('.themeDot').forEach(d => {
@@ -448,7 +595,7 @@ function renderProfile(){
       r.onload = (ev)=>{
         let parsed = null;
         try { parsed = JSON.parse(ev.target.result); } catch(err){ alert('Файл не является корректным сохранением'); return; }
-        if (!isObj(parsed)){ alert('Файл не является корректным сохранением'); return; }
+        if (!isObj(parsed) || hasUnsafeKeys(parsed)){ alert('Файл не является корректным сохранением'); return; }
         const wrapped = isObj(parsed.save);
         const next = normalizeSave(wrapped ? parsed.save : parsed);
         if (!confirm('Импортировать сохранение? Текущий прогресс будет заменён.')) return;
@@ -469,12 +616,13 @@ function renderProfile(){
     };
     inp.click();
   });
-  const db=$('dailyBonus'); if(db) db.addEventListener('click',()=>{if(canClaimDaily()){claimDailyBonus();}else{alert('Бонус будет доступен через 24 часа с последнего получения.');}});
+  const db=$('dailyBonus'); if(db) db.addEventListener('click',()=>{if(timeRewardsBlocked()){notifyTimeBlocked();}else if(canClaimDaily()){claimDailyBonus();}else{alert('Бонус будет доступен через 24 часа с последнего получения.');}});
     const fxBtn=$('lowFxBtn'); if(fxBtn) fxBtn.addEventListener('click',()=>{ setLowFX(!lowFX); fxBtn.textContent = lowFX?'ВКЛ':'ВЫКЛ'; fxBtn.setAttribute('aria-pressed', String(lowFX)); renderProfile(); });
 requestAnimationFrame(()=>{drawRadar();drawProgress();});
 }
 function canClaimDaily(){
-  const now = Date.now();
+  if (timeRewardsBlocked()) return false;
+  const now = timeNow();
   const last = save.daily.lastVisit || 0;
   const diff = now - last;
   return diff >= 24 * 60 * 60 * 1000;
@@ -483,7 +631,8 @@ function dailyStreakText(){
   return 'серия ' + (save.daily.streak || 0) + ' дн.';
 }
 function claimDailyBonus(){
-  const now = Date.now();
+  if (timeRewardsBlocked()){ notifyTimeBlocked(); return; }
+  const now = timeNow();
   const last = save.daily.lastVisit || 0;
   if (now - last < 24 * 60 * 60 * 1000) return;
   const broken = last > 0 && now - last >= 48 * 60 * 60 * 1000;
@@ -504,6 +653,8 @@ tabsEl.addEventListener('click', e => {
   clickSound();
   if (b.dataset.goal){
     goalTab = b.dataset.goal;
+    if (goalTab === 'campaign'){ goalsState.questShown = 24; goalsState.questDoneShown = 10; }
+    else if (goalTab === 'quests'){ goalsState.taskShown = 10; goalsState.taskDoneShown = 10; }
     renderGoals();
   } else {
     tab = b.dataset.tab;

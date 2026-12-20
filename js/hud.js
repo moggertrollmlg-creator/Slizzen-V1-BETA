@@ -35,13 +35,13 @@ function layout(){
   oy = top + PAD + Math.max(0, Math.floor((availH - cell * ROWS) / 2));
   const box = { left: ox - PAD + 'px', top: oy - PAD + 'px', width: cell * COLS + PAD * 2 + 'px', height: cell * ROWS + PAD * 2 + 'px' };
   Object.assign(boardEl.style, box); Object.assign(overlay.style, box);
-  positionNavInd();
+  if (typeof positionNavInd === 'function') positionNavInd();
   gridKey = '';
 }
 addEventListener('resize', () => {
   layout();
   if (shopOpen && panelPage === 'profile'){ drawRadar(); drawProgress(); }
-  if (shopOpen) positionNavInd();
+  if (shopOpen && typeof positionNavInd === 'function') positionNavInd();
 });
 
 let lastCoinShown = null;
@@ -82,7 +82,7 @@ function updateComboUi(){
   const chip = $('chipCombo'), fill = $('comboFill'), comboEl = $('combo');
   if (!chip || !fill) return;
   const cur = save.stats.combo || 0;
-  const frac = cur > 1 ? Math.max(0, Math.min(1, (comboUntil - gameTime) / COMBO_WINDOW)) : 0;
+  const frac = cur > 1 ? Math.max(0, Math.min(1, (comboUntil - gameTime) / comboWindow())) : 0;
   fill.style.width = (frac * 100).toFixed(1) + '%';
   chip.classList.toggle('combo-fever', feverOn());
   if (comboEl && cur > 1) comboEl.style.color = (cur >= 5 || feverOn()) ? '#ffd23f' : cur >= 3 ? '#4cc9f0' : '#fff';
@@ -90,7 +90,8 @@ function updateComboUi(){
 function updateGoalBadge(){
   const btn = document.querySelector('.navbtn[data-page="goals"]');
   if (!btn) return;
-  const ready = QUESTS.filter(q => !save.quests[q.id]).slice(0, 3).some(q => questProgress(q) >= q.goal);
+  const ready = QUESTS.some(q => !save.quests[q.id] && questProgress(q) >= q.goal) ||
+                QUESTS_BIG.some(q => !save.quests[q.id] && questProgress(q) >= q.goal);
   btn.classList.toggle('notify', ready);
 }
 function showDeathFlash(){
@@ -140,21 +141,43 @@ function ui(){
 }
 
 
+function achProgress(a){
+  if (typeof a.cond === 'function') return a.cond() ? (a.goal || 1) : 0;
+  return Math.min(a.goal || 0, goalValue(a.kind));
+}
+let achChecking = false;
 function checkAchievements(){
+  if (achChecking) return;
   if (!isObj(save.achievements)) save.achievements = {};
-  let changed = false;
+  achChecking = true;
+  let changed = false, earnedCoins = 0;
   for (const a of ACHIEVEMENTS){
-    if (!save.achievements[a.id] && a.cond()){
+    if (!save.achievements[a.id] && achProgress(a) >= (a.goal || 1)){
       save.achievements[a.id] = true;
       changed = true;
-      if (state === 'play') queueAchievementToast(a);
+      const reward = a.rarity === 'legendary' ? Math.max(0, Math.round(a.reward || 0)) : 0;
+      if (reward > 0){
+        save.coins = Math.round((save.coins + reward) * 100) / 100;
+        save.stats.totalCoins = (save.stats.totalCoins || 0) + reward;
+        earnedCoins += reward;
+      }
+      if (state === 'play' || reward > 0) queueAchievementToast(a, reward);
     }
   }
-  if (changed) persist();
+  if (changed){
+    persist();
+    if (earnedCoins > 0 && state !== 'play') updateHud(false);
+  }
+  achChecking = false;
 }
 let toastQueue = [], toastBusy = false;
-function queueAchievementToast(a){
-  toastQueue.push({ icon: a.icon || ICONS.record, title: a.title || 'Достижение' });
+function queueAchievementToast(a, reward){
+  const rar = RARITIES[a.rarity] || RARITIES.common;
+  toastQueue.push({ icon: a.icon || ICONS.record, title: a.title || 'Достижение', rarity: rar, reward: reward || 0 });
+  if (!toastBusy) showNextToast();
+}
+function notifyTimeBlocked(){
+  toastQueue.push({ icon: ICONS.time, title: 'Награды заблокированы', rarity: { id: 'guard', name: 'Время устройства изменено' }, reward: 0 });
   if (!toastBusy) showNextToast();
 }
 function showNextToast(){
@@ -163,11 +186,14 @@ function showNextToast(){
   toastBusy = true;
   const item = toastQueue.shift();
   const el = document.createElement('div');
-  el.className = 'toast';
-  el.innerHTML = `<div class="ic">${escapeHTML(item.icon)}</div><div class="tx"><small>Достижение</small><b>${escapeHTML(item.title)}</b></div>`;
+  el.className = 'toast r-' + (item.rarity ? item.rarity.id : 'common');
+  const sub = item.rarity && item.rarity.id === 'guard'
+    ? item.rarity.name
+    : item.rarity.name + ' достижение' + (item.reward > 0 ? ' · +' + item.reward + ' ' + ICONS.coin : '');
+  el.innerHTML = `<div class="ic">${escapeHTML(item.icon)}</div><div class="tx"><small>${escapeHTML(sub)}</small><b>${escapeHTML(item.title)}</b></div>`;
   host.appendChild(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-  toastSound();
+  if (item.rarity && item.rarity.id === 'legendary') recordSound(); else toastSound();
   setTimeout(() => {
     el.classList.remove('show');
     let fallback = 0;

@@ -19,7 +19,7 @@ const feverOn = () => gameTime < feverUntil;
 const evtActive = type => !!(evt && evt.phase === 'active' && evt.type === type);
 function stepMs(){
   let s = Math.max(55, curStepBase * Math.pow(SPEEDUP_FACTOR, level()));
-  if (active('slow')) s *= 1.6;
+  if (active('slow')) s *= 1.6 + .15 * (save.upg.slowPower || 0);
   if (evtActive('bloom')) s *= 1.12;
   return s;
 }
@@ -62,7 +62,7 @@ function spawnFood(){
   if (evtActive('zeroG')) zeroGVelocity(f);
   foods.push(f);
 }
-function foodTarget(){ const lv = level(); const want = lv <= 1 ? 4 : lv <= 3 ? 3 : 2; return Math.max(1, Math.min(FOOD_MAX, want)); }
+function foodTarget(){ const lv = level(), extra = save.upg.food || 0; const want = (lv <= 1 ? 4 : lv <= 3 ? 3 : 2) + extra; return Math.max(1, Math.min(FOOD_MAX + extra, want)); }
 function ensureFood(){
   const target = foodTarget(); let guard = 0;
   while (foods.length < target && guard++ < 6){ const before = foods.length; spawnFood(); if (foods.length === before) break; }
@@ -72,7 +72,7 @@ function spawnBonus(){
   bonus = { ...p, type: BONUS_TYPES[(Math.random() * BONUS_TYPES.length) | 0], born: gameTime };
 }
 const DEBUFF_TYPES = ['bomb', 'growth'];
-function scheduleDebuff(){ nextDebuffAt = gameTime + 5000 + Math.random() * 20000; }
+function scheduleDebuff(){ nextDebuffAt = gameTime + 5000 + Math.random() * 20000 + 4000 * (save.upg.debuffDelay || 0); }
 function spawnDebuff(){
   if (debuff) return;
   const p = freeCell(); if (!p) { scheduleDebuff(); return; }
@@ -80,7 +80,7 @@ function spawnDebuff(){
   scheduleDebuff();
 }
 function startFever(){
-  feverUntil = gameTime + FEVER_DUR;
+  feverUntil = gameTime + feverDur();
   for (const f of foods) f.gold = true;
   const hx = cellX(snake[0].x), hy = cellY(snake[0].y);
   floatText(hx, hy - cell * 1.6, 'Лихорадка!', '#ffd23f');
@@ -177,7 +177,7 @@ function startEventActive(e){
     while (mintPollen.length < MINT_POLLEN_MAX && guard++ < 8){
       const p = freeCell();
       if (!p) break;
-      mintPollen.push({ x: p.x, y: p.y, born: gameTime, life: MINT_POLLEN_LIFE });
+      mintPollen.push({ x: p.x, y: p.y, born: gameTime, life: pollenLifeMs() });
     }
     spawnFood(); spawnFood();
   } else if (e.type === 'heatwave'){
@@ -284,7 +284,7 @@ function maybeSpawnPollen(){
   if (save.map !== 'mint') return;
   if (Math.random() < 0.09 && mintPollen.length < MINT_POLLEN_MAX){
     const p = freeCell();
-    if (p) mintPollen.push({ x: p.x, y: p.y, born: gameTime, life: MINT_POLLEN_LIFE });
+    if (p) mintPollen.push({ x: p.x, y: p.y, born: gameTime, life: pollenLifeMs() });
   }
 }
 function collectPollen(head){
@@ -314,7 +314,7 @@ function reset(){
   comboUntil = 0; feverUntil = 0; feverWasOn = false; evt = null; nextEventAt = EVENT_EVERY; trailEmitMs = 0; pollenMs = 0;
   foods = []; bonus = null; debuff = null; growPending = 0; effects = {}; effDur = {}; collected = 0; lastLevel = 0; newRecord = false; save.stats.combo = 0; lastSaveAt = 0; recordAnnounced = false; deathSoundPlayed = false; runCoins = 0; runTime = 0; survivalBonusTimer = 0; portalRide = null; portalEmerge = null; portalCooldown = 0; dieTimer = 0; lavaDrops = []; lavaDropTimer = 0;
   for (const k in pills){ pills[k].el.remove(); } pills = {};
-  gameTime = 0; nextSpawn = 1800; nextBonusAt = bonusEvery(); nextDebuffAt = 5000 + Math.random() * 20000; curStepBase = Math.max(55, (devStepBase || 160) - (save.upg.speed === 1 ? 20 : save.upg.speed === 2 ? 40 : 0)); curStep = curStepBase;
+  gameTime = 0; nextSpawn = Math.max(600, 1800 - 300 * (save.upg.foodFast || 0)); nextBonusAt = bonusEvery(); nextDebuffAt = 5000 + Math.random() * 20000 + 4000 * (save.upg.debuffDelay || 0); curStepBase = Math.max(55, (devStepBase || 160) - (save.upg.speed === 1 ? 20 : save.upg.speed === 2 ? 40 : 0)); curStep = curStepBase;
   setupMap();
   applyCosmetics(); applyMap(); ensureFood(); updateHud(false); updateComboUi();
 }
@@ -357,7 +357,10 @@ function applyBonus(b){
     if (cut > 0) snake.splice(snake.length - cut, cut);
     save.stats.shrink = (save.stats.shrink || 0) + 1;
     persist();
-  } else startEffect(b.type, def.dur * durMult());
+  } else {
+    const extra = b.type === 'shield' ? 1200 * (save.upg.shieldTime || 0) : 0;
+    startEffect(b.type, (def.dur + extra) * durMult());
+  }
   try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
 }
 function burstAt(x, y, n, color){
@@ -412,7 +415,7 @@ function triggerDeath(){
 }
 
 function addWallsForLevel(lv){
-  const want = Math.min(8, Math.floor(lv / 2));
+  const want = Math.max(0, Math.min(8, Math.floor(lv / 2)) - (save.upg.walls || 0));
   const h0 = snake[0], course = new Set();
   for (let k = 1; k <= 6; k++){
     const cx = h0.x + dir.x * k, cy = h0.y + dir.y * k;
@@ -521,7 +524,7 @@ function tick(){
       acc = 0;
       portalRide = null;
       portalEmerge = L > 1 ? { x: to.x, y: to.y, start: gameTime, remaining: L - 1, total: L - 1 } : null;
-      portalCooldown = PORTAL_COOLDOWN;
+      portalCooldown = Math.max(1, PORTAL_COOLDOWN - 2 * (save.upg.portalCd || 0));
       burstAt(cellX(to.x), cellY(to.y), 16, r.color);
       if (soundOn) popSound();
       return;
@@ -607,13 +610,13 @@ function tick(){
       save.stats.food++;
       save.stats.combo = (save.stats.combo || 0) + 1;
       save.stats.bestCombo = Math.max(save.stats.bestCombo || 0, save.stats.combo);
-      comboUntil = gameTime + COMBO_WINDOW;
-      if (save.stats.combo >= FEVER_COMBO && !feverOn()) startFever();
-      if (feverOn()) feverUntil = Math.min(feverUntil + FEVER_EXTEND, gameTime + FEVER_DUR);
+      comboUntil = gameTime + comboWindow();
+      if (save.stats.combo >= feverComboNeed() && !feverOn()) startFever();
+      if (feverOn()) feverUntil = Math.min(feverUntil + FEVER_EXTEND, gameTime + feverDur());
       if (fGold) save.stats.gold = (save.stats.gold || 0) + 1;
       adjustSkill('reaction', 1);
       mapStatsFor(save.map).food++;
-      earn(gain * 2 * coinMult());
+      earn(gain * 2 * coinMult() + (fGold ? (save.upg.goldCoin || 0) : 0));
       if (evtActive('bloom')) earn(1);
       const x = cellX(f.x), y = cellY(f.y);
       rings.push({ x, y, life: 24 });
@@ -680,7 +683,7 @@ function updateFrame(dt){
     updateEvents();
     if (survivalBonusTimer >= 30000){
       survivalBonusTimer -= 30000;
-      const bonusCoins = 10 + Math.floor(save.stats.combo / 2) * 5;
+      const bonusCoins = 10 + Math.floor(save.stats.combo / 2) * 5 + 4 * (save.upg.survival || 0);
       save.coins += bonusCoins;
       runCoins += bonusCoins;
       mapStatsFor(save.map).coins += bonusCoins;
@@ -698,7 +701,7 @@ function updateFrame(dt){
     // ---------- лавовые капли ----------
     if (save.map === 'lava'){
       lavaDropTimer += dt;
-      if (lavaDropTimer >= LAVA_EVERY){
+      if (lavaDropTimer >= LAVA_EVERY + 1500 * (save.upg.lavaCalm || 0)){
         lavaDropTimer = 0;
         const room = Math.max(0, LAVA_MAX_DROPS - lavaDrops.length);
         const count = Math.min(room, 1 + Math.floor(Math.random() * LAVA_MAX_DROPS));
@@ -743,7 +746,7 @@ function updateFrame(dt){
 
     for (let i = foods.length - 1; i >= 0; i--) if (gameTime - foods[i].born >= foods[i].life) foods.splice(i, 1);
     ensureFood();
-    if (foods.length < FOOD_MAX && gameTime >= nextSpawn){ spawnFood(); nextSpawn = gameTime + 1500 + Math.random() * 2000; }
+    if (foods.length < FOOD_MAX + (save.upg.food || 0) && gameTime >= nextSpawn){ spawnFood(); nextSpawn = gameTime + foodSpawnDelay() + Math.random() * 2000; }
     if (bonus && gameTime - bonus.born >= BONUS_LIFE) bonus = null;
     if (debuff && gameTime - debuff.born >= debuff.life){ debuff = null; scheduleDebuff(); }
     if (!debuff && gameTime >= nextDebuffAt) spawnDebuff();
@@ -765,7 +768,7 @@ function updateFrame(dt){
     if (mg > 0 && snake && snake[0]){
       const magRange = mg >= 2 ? 9 : 6;
       const hd = snake[0];
-      const sp = 1.8 * dt / 1000;
+      const sp = magnetSpeed() * dt / 1000;
       for (const f of foods){
         const dx = hd.x - f.x, dy = hd.y - f.y;
         if (Math.max(Math.abs(dx), Math.abs(dy)) <= magRange && (dx || dy)){

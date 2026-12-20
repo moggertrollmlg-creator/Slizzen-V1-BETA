@@ -20,7 +20,7 @@ const clampNum = (v, lo, hi, d = 0) => {
 const clampInt = (v, lo, hi, d = 0) => Math.floor(clampNum(v, lo, hi, d));
 const freshSave = () => ({ coins: 0, owned: { trail: ['none'], skin: ['mono'], size: ['s1'] },
   eq: { trail: 'none', skin: 'mono', size: 's1' }, upg: { dur: 0, life: 0, coin: 0, start: 0, bonus: 0, magnet: 0, gold: 0, pollen: 0, portal: 0, lava: 0, shrink: 0, speed: 0 },
-  stats: { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0, lastScores: [], pollen: 0, portals: 0, gold: 0, time: 0, shrink: 0, combo: 0, cleanRuns: 0, bestTime: 0, bestCombo: 0, luck: 0, reaction: 0, totalCoins: 0 }, nickname: 'Игрок', map: 'sewer', ownedMaps: ['sewer'], quests: {}, ui: { shopOpen: false, tab: 'trail', panelPage: 'game', theme: 'white' }, bestByMap: {}, mapStats: {}, daily: { lastVisit: 0, streak: 0 }, achievements: {} });
+  stats: { games: 0, food: 0, bonuses: 0, debuffs: 0, xp: 0, bestRunScore: 0, lastScores: [], pollen: 0, portals: 0, gold: 0, time: 0, shrink: 0, combo: 0, cleanRuns: 0, bestTime: 0, bestCombo: 0, luck: 0, reaction: 0, totalCoins: 0 }, nickname: 'Игрок', map: 'sewer', ownedMaps: ['sewer'], quests: {}, ui: { shopOpen: false, tab: 'trail', panelPage: 'game', theme: 'white' }, bestByMap: {}, mapStats: {}, daily: { lastVisit: 0, streak: 0 }, achievements: {}, tasksDay: '' });
 function normalizeSave(raw){
   raw = isObj(raw) ? raw : {};
   const f = freshSave();
@@ -44,15 +44,25 @@ function normalizeSave(raw){
   f.stats.luck = clampInt(stRaw.luck, 0, 1000, 0);
   f.stats.reaction = clampInt(stRaw.reaction, 0, 1000, 0);
   f.stats.combo = 0;
-  if (typeof raw.nickname === 'string' && raw.nickname.trim()) f.nickname = raw.nickname.trim().slice(0, 18);
+  if (typeof raw.nickname === 'string'){
+    const nick = raw.nickname.replace(/[<>]/g, '').trim().slice(0, 18);
+    if (nick) f.nickname = nick;
+  }
   const mapsRaw = Array.isArray(raw.ownedMaps) ? raw.ownedMaps : [];
   f.ownedMaps = [...new Set(['sewer', ...mapsRaw.filter(id => typeof id === 'string' && MAP_IDS.includes(id))])];
   f.map = typeof raw.map === 'string' && f.ownedMaps.includes(raw.map) ? raw.map : 'sewer';
   if (isObj(raw.quests)){
     for (const q of QUESTS) if (raw.quests[q.id] === true) f.quests[q.id] = true;
+    for (const q of QUESTS_BIG) if (raw.quests[q.id] === true) f.quests[q.id] = true;
   }
   if (isObj(raw.achievements)){
     for (const a of ACHIEVEMENTS) if (raw.achievements[a.id] === true) f.achievements[a.id] = true;
+    for (const oldId in LEGACY_ACH_ALIAS){
+      if (raw.achievements[oldId] === true){
+        const nid = LEGACY_ACH_ALIAS[oldId];
+        if (nid) f.achievements[nid] = true;
+      }
+    }
   }
   const bmRaw = isObj(raw.bestByMap) ? raw.bestByMap : {};
   for (const m of MAPS){ const v = clampInt(bmRaw[m.id], 0, 1e12, 0); if (v > 0) f.bestByMap[m.id] = v; }
@@ -66,7 +76,8 @@ function normalizeSave(raw){
     f.mapStats[m.id] = ms;
   }
   const dailyRaw = isObj(raw.daily) ? raw.daily : {};
-  f.daily = { lastVisit: Math.min(Date.now(), clampInt(dailyRaw.lastVisit, 0, Number.MAX_SAFE_INTEGER, 0)), streak: clampInt(dailyRaw.streak, 0, 100000, 0) };
+  f.daily = { lastVisit: clampInt(dailyRaw.lastVisit, 0, 9e15, 0), streak: clampInt(dailyRaw.streak, 0, 100000, 0) };
+  f.tasksDay = typeof raw.tasksDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.tasksDay) ? raw.tasksDay : '';
   const uiRaw = isObj(raw.ui) ? raw.ui : {};
   f.ui = { shopOpen: false, tab: SHOP_TAB_IDS.includes(uiRaw.tab) ? uiRaw.tab : 'trail', panelPage: 'game', theme: THEME_IDS.includes(uiRaw.theme) ? uiRaw.theme : 'white' };
   return f;
@@ -115,6 +126,210 @@ function normalizeGridSettings(obj){
 }
 const persist = () => { try { localStorage.setItem('tsnake_save', JSON.stringify(save)); } catch (e) {} };
 
+// ---------- защита от перевода времени устройства ----------
+// Доверенное время: монотонный якорь внутри сессии + время сервера (HEAD Date) + контрольная планка.
+const TIME_TOLERANCE = 2 * 60 * 1000;
+const TIME_FORWARD_TOLERANCE = 15 * 60 * 1000;
+const timeGuard = { perfStart: 0, base: 0, high: 0, tampered: false, reason: '', synced: false, everSynced: false };
+let lastServerSyncPerf = -1e9;
+function loadTimeGuardData(){
+  try {
+    const g = JSON.parse(localStorage.getItem('tsnake_timeguard') || 'null');
+    if (isObj(g)) return { high: clampInt(g.high, 0, 9e15, 0), synced: g.synced === true };
+  } catch (e) {}
+  return { high: 0, synced: false };
+}
+function saveTimeGuard(){
+  try { localStorage.setItem('tsnake_timeguard', JSON.stringify({ high: Math.round(timeGuard.high), synced: !!(timeGuard.everSynced || timeGuard.synced) })); } catch (e) {}
+}
+function timeNow(){
+  return timeGuard.base + (performance.now() - timeGuard.perfStart);
+}
+function trustedDayKey(){
+  return localDayKey(new Date(timeNow()));
+}
+function timeRewardsBlocked(){
+  return timeGuard.tampered && !timeGuard.synced;
+}
+function updateTimeGuard(){
+  if (timeGuard.synced){
+    timeGuard.high = Math.max(timeGuard.high, timeNow());
+    return;
+  }
+  const now = timeNow();
+  timeGuard.high = Math.max(timeGuard.high, now);
+  if (timeGuard.tampered && Math.abs(Date.now() - now) <= TIME_TOLERANCE){
+    timeGuard.tampered = false;
+    timeGuard.reason = '';
+  }
+  saveTimeGuard();
+}
+function applyServerTime(serverMs){
+  const p = performance.now();
+  timeGuard.base = serverMs;
+  timeGuard.perfStart = p;
+  timeGuard.synced = true;
+  timeGuard.everSynced = true;
+  timeGuard.tampered = false;
+  timeGuard.reason = '';
+  timeGuard.high = serverMs;
+  lastServerSyncPerf = p;
+  saveTimeGuard();
+  const changed = ensureDailyTasks();
+  if (typeof shopOpen !== 'undefined' && shopOpen && typeof panelPage !== 'undefined' && panelPage === 'goals' && typeof renderGoals === 'function') renderGoals();
+  else if (typeof updateHud === 'function') updateHud(false);
+  return changed;
+}
+function syncServerTime(force){
+  if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
+  const p0 = performance.now();
+  if (!force && p0 - lastServerSyncPerf < 60000) return;
+  lastServerSyncPerf = p0;
+  try {
+    fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(res => {
+      const d = res.headers.get('Date');
+      if (!d) return;
+      const serverMs = Date.parse(d);
+      if (!isFinite(serverMs)) return;
+      applyServerTime(serverMs);
+    }).catch(() => {});
+  } catch (e) {}
+}
+function initTimeGuard(){
+  timeGuard.perfStart = performance.now();
+  const localNow = Date.now();
+  const g = loadTimeGuardData();
+  timeGuard.high = g.high || 0;
+  timeGuard.everSynced = !!g.synced;
+  timeGuard.synced = false;
+  if (g.high && localNow + TIME_TOLERANCE < g.high){
+    timeGuard.base = g.high;
+    timeGuard.tampered = true;
+    timeGuard.reason = 'rollback';
+  } else if (g.high && g.synced && localNow > g.high + TIME_FORWARD_TOLERANCE){
+    timeGuard.base = g.high;
+    timeGuard.tampered = true;
+    timeGuard.reason = 'forward';
+  } else {
+    timeGuard.base = Math.max(localNow, g.high || 0);
+    timeGuard.tampered = false;
+    timeGuard.reason = '';
+  }
+  timeGuard.high = Math.max(timeGuard.high, timeGuard.base);
+  saveTimeGuard();
+  syncServerTime(true);
+}
+
+// ---------- ежедневный сброс и перемешивание заданий ----------
+let dailyOrderCache = { key: '', order: null, idx: null };
+function ensureDailyTasks(){
+  const today = trustedDayKey();
+  if (save.tasksDay === today) return false;
+  save.tasksDay = today;
+  for (const q of QUESTS){
+    if (save.quests[q.id]) delete save.quests[q.id];
+  }
+  dailyOrderCache = { key: '', order: null, idx: null };
+  persist();
+  return true;
+}
+function hashSeed(str){
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return h >>> 0;
+}
+function seededRng(seed){
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+function shuffleSeeded(arr, rng){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function getDailyTaskOrder(){
+  const key = save.tasksDay || localDayKey();
+  if (dailyOrderCache.key === key && dailyOrderCache.order) return dailyOrderCache;
+  const rng = seededRng(hashSeed(key + '|slizzen-daily-tasks'));
+  const byKind = new Map();
+  for (const q of QUESTS){
+    if (!byKind.has(q.kind)) byKind.set(q.kind, []);
+    byKind.get(q.kind).push(q);
+  }
+  const groups = [];
+  for (const [kind, items] of byKind){
+    shuffleSeeded(items, rng);
+    groups.push({ kind, items });
+  }
+  shuffleSeeded(groups, rng);
+  const order = [];
+  let lastKind = null;
+  while (order.length < QUESTS.length){
+    let bestRem = 0, ties = [];
+    for (let i = 0; i < groups.length; i++){
+      const g = groups[i], rem = g.items.length;
+      if (!rem || g.kind === lastKind) continue;
+      if (rem > bestRem){ bestRem = rem; ties = [i]; }
+      else if (rem === bestRem) ties.push(i);
+    }
+    if (!ties.length){
+      for (let i = 0; i < groups.length; i++) if (groups[i].items.length){ ties = [i]; break; }
+    }
+    const pick = ties[Math.floor(rng() * ties.length)];
+    const item = groups[pick].items.pop();
+    order.push(item);
+    lastKind = item.kind;
+  }
+  fixAdjacentTasks(order);
+  const idx = new Map();
+  order.forEach((q, i) => idx.set(q.id, i));
+  dailyOrderCache = { key, order, idx };
+  return dailyOrderCache;
+}
+function fixAdjacentTasks(arr){
+  const K = q => q.kind;
+  for (let i = 1; i < arr.length; i++){
+    if (K(arr[i]) !== K(arr[i - 1])) continue;
+    let moved = false;
+    for (let j = i + 1; j < arr.length; j++){
+      if (K(arr[j]) === K(arr[i - 1])) continue;
+      const seamOk = j + 1 >= arr.length || K(arr[j - 1]) !== K(arr[j + 1]);
+      if (!seamOk) continue;
+      const item = arr.splice(j, 1)[0];
+      arr.splice(i, 0, item);
+      moved = true;
+      break;
+    }
+    if (!moved){
+      const a = K(arr[i]);
+      const seamOk = i + 1 >= arr.length || K(arr[i - 1]) !== K(arr[i + 1]);
+      if (seamOk){
+        for (let j = i - 2; j >= -1; j--){
+          const left = j >= 0 ? K(arr[j]) : null;
+          const right = K(arr[j + 1]);
+          if (left !== a && right !== a){
+            const item = arr.splice(i, 1)[0];
+            arr.splice(j + 1, 0, item);
+            moved = true;
+            break;
+          }
+        }
+      }
+    }
+    if (moved) i = Math.max(0, i - 2);
+  }
+  return arr;
+}
+initTimeGuard();
+ensureDailyTasks();
+
 // ---------- применённые улучшения/косметика ----------
 let HEAD_RGB = [255, 255, 255], TAIL_RGB = [0, 0, 0], headMult = 1;
 const durMult = () => 1 + .25 * save.upg.dur;
@@ -122,6 +337,12 @@ const foodLife = () => 5000 + 1000 * save.upg.life;
 const coinMult = () => [1, 1.5, 2][save.upg.coin] || 1;
 const bonusEvery = () => Math.max(2, BONUS_EVERY - 2 * (save.upg.bonus || 0));
 const startShield = () => [0, 3000, 6000][save.upg.start] || 0;
+const comboWindow = () => COMBO_WINDOW + 700 * (save.upg.comboTime || 0);
+const feverDur = () => FEVER_DUR + 1500 * (save.upg.fever || 0);
+const feverComboNeed = () => Math.max(4, FEVER_COMBO - 2 * (save.upg.feverAt || 0));
+const magnetSpeed = () => 1.8 + 0.6 * (save.upg.magnetPow || 0);
+const pollenLifeMs = () => MINT_POLLEN_LIFE + 2000 * (save.upg.pollenTime || 0);
+const foodSpawnDelay = () => Math.max(400, 1500 - 250 * (save.upg.foodFast || 0));
 function applyMap(){
   const m = MAPS.find(x => x.id === save.map) || MAPS[0];
   boardEl.style.background = m.bg;
@@ -129,6 +350,8 @@ function applyMap(){
 function inHeadReach(ix, iy, hx, hy){
   const dx = Math.abs(ix - hx), dy = Math.abs(iy - hy);
   if (dx === 0 && dy === 0) return true;
+  if (headMult >= 2.55) return Math.max(dx, dy) <= 2;
+  if (headMult >= 2.25) return dx + dy <= 3;
   if (headMult >= 1.9) return dx + dy <= 2;
   if (headMult >= 1.5) return dx <= 1 && dy <= 1;
   if (headMult >= 1.2) return dx + dy === 1;
@@ -214,3 +437,11 @@ function hexA(hex, a){
 }
 
 function escapeHTML(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function hasUnsafeKeys(v, depth){
+  if (!v || typeof v !== 'object' || (depth || 0) > 8) return false;
+  for (const k of Object.keys(v)){
+    if (k === '__proto__' || k === 'prototype' || k === 'constructor') return true;
+    if (hasUnsafeKeys(v[k], (depth || 0) + 1)) return true;
+  }
+  return false;
+}

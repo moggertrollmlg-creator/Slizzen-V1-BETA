@@ -1,10 +1,19 @@
 // Точка входа: игровой цикл и инициализация приложения
 
-let lastPlayingCls = null;
+let lastPlayingCls = null, lastDayCheck = 0, lastGuardCheck = 0;
 
 function frame(t){
   if (document.hidden){ lastT = t; requestAnimationFrame(frame); return; }
   const dt = Math.min(50, t - lastT); lastT = t;
+  if (t - lastGuardCheck > 5000){
+    lastGuardCheck = t;
+    updateTimeGuard();
+    syncServerTime(false);
+  }
+  if (t - lastDayCheck > 30000){
+    lastDayCheck = t;
+    if (ensureDailyTasks() && typeof shopOpen !== 'undefined' && shopOpen && panelPage === 'goals') renderGoals();
+  }
   const playingNow = state === 'play';
   if (playingNow !== lastPlayingCls){ lastPlayingCls = playingNow; document.documentElement.classList.toggle('playing', playingNow); }
   if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
@@ -41,11 +50,16 @@ document.addEventListener('visibilitychange', () => {
     resumeAudio();
   }
   persist();
+  if (!document.hidden){
+    const guardChanged = updateTimeGuard();
+    syncServerTime(true);
+    if (ensureDailyTasks() && typeof shopOpen !== 'undefined' && shopOpen && panelPage === 'goals') renderGoals();
+  }
 });
 addEventListener('blur', () => {
   if (state === 'play'){ state = 'paused'; ui(); persist(); }
   suspendAudio();
 });
-addEventListener('focus', () => { if (audioCtx) resumeAudio(); });
+addEventListener('focus', () => { if (audioCtx) resumeAudio(); updateTimeGuard(); syncServerTime(true); });
 addEventListener('pageshow', () => { if (audioCtx) resumeAudio(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{})); }
