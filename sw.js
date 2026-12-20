@@ -1,4 +1,4 @@
-const CACHE = 'slizzen-v1.1';
+const CACHE = 'slizzen-v1.2';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg', './icon.png',
   './js/config.js', './js/core.js', './js/audio.js', './js/hud.js', './js/panels.js',
